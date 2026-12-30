@@ -104,11 +104,24 @@ footer {
   color: #555464;
 }
 .locale {
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  display: flex;
+  background: #eeecf4;
+  border-radius: 24px;
+  padding: 3px;
   font-size: 13px;
-  width: 50px;
-  height: 33px;
+}
+.locale button {
+  padding: 0 10px;
+  min-width: 44px;
+  height: 30px;
+  border-radius: 20px;
+  color: var(--grey);
+}
+.locale button[aria-pressed='true'] {
+  color: var(--purple);
+  background: white;
+  font-weight: 650;
+  box-shadow: 0 1px 5px #39305e20;
 }
 .hero,
 .scenario,
@@ -550,9 +563,11 @@ blockquote {
     gap: 12px;
     font-size: 13px;
   }
-  .locale {
-    width: 40px;
-    height: 29px;
+  .locale button {
+    font-size: 12px;
+    height: 28px;
+    padding: 0 7px;
+    min-width: 35px;
   }
   .hero {
     padding: 36px 0 50px;

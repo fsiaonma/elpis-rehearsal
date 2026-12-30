@@ -10,6 +10,8 @@ const props = defineProps<{
   cue: number
   talking: boolean
   disabled: boolean
+  en?: boolean
+  replay?: boolean
 }>()
 defineEmits<{ pick: [Seat]; hold: [] }>()
 const active = computed(() => props.line?.by)
@@ -33,7 +35,12 @@ const layout = computed(() => {
 const speaker = computed(() => layout.value.find((p) => p.id === active.value))
 </script>
 <template>
-  <div class="seats" role="group" aria-label="谈判桌，点击座位点名" :class="{ crowded: layout.length > 4 }">
+  <div
+    class="seats"
+    role="group"
+    :aria-label="replay ? (en ? 'Replay a speaker at the table' : '谈判桌，点击座位重播') : '谈判桌，点击座位点名'"
+    :class="{ crowded: layout.length > 4 }"
+  >
     <div
       v-if="speaker && speech"
       :key="speaker.id + speech"
@@ -41,7 +48,7 @@ const speaker = computed(() => layout.value.find((p) => p.id === active.value))
       :style="speaker.tail"
       :data-speaker="speaker.id"
       role="status"
-      :aria-label="speaker.name + '的发言'"
+      :aria-label="en ? 'Speaking: ' + speaker.name : speaker.name + '的发言'"
       @wheel="$emit('hold')"
       @touchstart="$emit('hold')"
     >
@@ -101,7 +108,7 @@ const speaker = computed(() => layout.value.find((p) => p.id === active.value))
           <ellipse cy="-8" rx="16" ry="4" fill="#6d4632" />
         </g>
       </svg>
-      <span class="mySeat" :class="{ lit: active === 'me' }">我</span>
+      <span class="mySeat" :class="{ lit: active === 'me' }">{{ en ? 'Me' : '我' }}</span>
     </div>
     <button
       v-for="(p, i) in layout"
@@ -109,7 +116,7 @@ const speaker = computed(() => layout.value.find((p) => p.id === active.value))
       class="seat"
       :class="[p.id, { lit: p.id === active, picked: selected.includes(p.id) }]"
       :disabled="disabled"
-      :aria-label="'点名' + p.name + ' · ' + p.role"
+      :aria-label="(replay ? (en ? 'Replay ' : '重播') : '点名') + p.name + ' · ' + p.role"
       :aria-pressed="selected.includes(p.id)"
       :style="p.style"
       :title="p.name + ' · ' + p.role"

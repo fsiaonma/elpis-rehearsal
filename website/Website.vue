@@ -16,7 +16,7 @@ const en = ref(false),
   feature = ref(0),
   copied = ref(false)
 try {
-  en.value = localStorage.getItem('rehearsal-language') === 'en'
+  en.value = sessionStorage.getItem('rehearsal-language') === 'en'
 } catch {}
 const t = (zh, eng) => (en.value ? eng : zh)
 watch(
@@ -27,7 +27,7 @@ watch(
       ? t('预演 · 加薪谈判示例 | Elpis Rehearsal', 'Asking for a raise | Elpis Rehearsal')
       : t('预演 Elpis Rehearsal · 和 AI 练习谈判', 'Elpis Rehearsal · Practice negotiations with AI')
     try {
-      localStorage.setItem('rehearsal-language', t('zh', 'en'))
+      sessionStorage.setItem('rehearsal-language', t('zh', 'en'))
     } catch {}
   },
   { immediate: true },
@@ -77,8 +77,8 @@ async function copy() {
 <template>
   <header class="wrap">
     <a class="brand" :href="home"
-      ><img :src="home + 'icon.svg'" width="34" height="34" alt="" /><span lang="zh-CN">预演</span> Elpis
-      Rehearsal</a
+      ><img :src="home + 'icon.svg'" width="34" height="34" alt="" /><span v-if="!en" lang="zh-CN">预演</span>
+      Elpis Rehearsal</a
     >
     <nav>
       <a :href="home + '#features'">{{ t('功能', 'Features') }}</a>
@@ -87,7 +87,10 @@ async function copy() {
       <a :href="elpis">{{ t('Elpis 官网', 'Elpis') }}<ArrowUpRight /></a>
       <a class="wide" :href="repo">GitHub <ArrowUpRight /></a>
     </nav>
-    <button class="locale" @click="en = !en">{{ t('EN', '中文') }}</button>
+    <div class="locale" role="group" :aria-label="t('选择语言', 'Language')">
+      <button type="button" lang="zh-CN" :aria-pressed="!en" @click="en = false">中文</button>
+      <button type="button" lang="en" aria-label="English" :aria-pressed="en" @click="en = true">EN</button>
+    </div>
   </header>
   <main v-if="!demo">
     <section class="hero wrap">
@@ -112,7 +115,7 @@ async function copy() {
           ><a href="#start">{{ t('本地运行', 'Run locally') }}<ArrowDown /></a>
         </div>
       </div>
-      <Studio :lines="lines" :people="sample.seats" :en="en" />
+      <Studio :lines="lines" :en="en" />
     </section>
     <section id="features" class="wrap block">
       <div class="label"><i />{{ t('在排练室里', 'Inside the room') }}</div>
@@ -140,7 +143,7 @@ async function copy() {
     </section>
     <section id="start" class="wrap block start">
       <div>
-        <div class="label"><i />QUICK START</div>
+        <div class="label"><i />{{ t('快速开始', 'Quick start') }}</div>
         <h2>{{ t('用自己的场景试一次。', 'Try your own scenario.') }}</h2>
         <p>
           {{
@@ -167,7 +170,8 @@ async function copy() {
       </div>
       <div class="terminal">
         <div>
-          Terminal<button @click="copy" :aria-label="t('复制命令', 'Copy commands')">
+          {{ t('终端', 'Terminal')
+          }}<button @click="copy" :aria-label="t('复制命令', 'Copy commands')">
             <component :is="copied ? Check : Copy" />
           </button>
         </div>

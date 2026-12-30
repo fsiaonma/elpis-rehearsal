@@ -36,10 +36,10 @@ The development command builds the server and UI, then starts one process. Stop 
 [Try the salary negotiation](https://fsiaonma.github.io/elpis-rehearsal/demo/). You took over a cross-team project and want a 20% raise. Your manager wants evidence of impact, HR needs a basis for review and the director controls approval.
 
 1. Select **A** to ask for a decision today or **B** to ask about review criteria, ownership and a written response.
-2. Type `能先安排职级复核吗？` (“Can we schedule a job-level review first?”). Choose HR or the whole table. Press Enter to send or Shift+Enter for a new line.
+2. Select **EN** and type “Can we schedule a job-level review first?” Choose HR or the whole table. Press Enter to send or Shift+Enter for a new line.
 3. Switch paths and try the same follow-up. Check who agreed to a review and whether anyone actually approved the raise.
 
-The web example uses the app's offline rules in your browser. The two conversations and their drafts are independent. Reset clears the current path. Reloading clears both. Messages stay in the tab and incur no model charges.
+The website opens in Chinese. Switch between **中文** and **EN** in the header. Your choice follows you between pages in the same tab. Switching languages translates the built-in dialogue and leaves your own words and drafts unchanged. The example uses offline rules in your browser. The two conversations and their drafts are independent. Reset clears the current path. Reloading clears both. Messages stay in the tab and incur no model charges.
 
 To reproduce this locally, enter the [scenario and opening lines](website/example.json), invite the decision maker, and ask the whole table using A. Rewrite that line using B and compare both branches. For other scenarios, try a customer asking for a discount in exchange for a longer contract or a team considering a limited rollout instead of a full launch.
 

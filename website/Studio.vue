@@ -1,14 +1,18 @@
 <script setup>
 import { computed, ref, onUnmounted, watch } from 'vue'
 import { Play, Pause, StepForward, StepBack } from 'lucide-vue-next'
+import { dialogue, seatsFor } from './dialogue'
 import Table from '../app/pages/Table.vue'
 import { duration } from '../app/modules/room/gestures'
-const props = defineProps({ people: Array, lines: Array, en: Boolean, example: Boolean })
+const props = defineProps({ lines: Array, en: Boolean, example: Boolean })
 const emit = defineEmits(['line'])
 const index = ref(0),
   cue = ref(1),
   playing = ref(false)
-const line = computed(() => props.lines[index.value])
+const line = computed(() => {
+  const current = props.lines[index.value]
+  return { ...current, text: dialogue(current.text, props.en) }
+})
 const say = (zh, en) => (props.en ? en : zh)
 let timer
 function stop() {
@@ -60,7 +64,9 @@ defineExpose({ show })
       <div class="frames"></div>
     </div>
     <Table
-      :seats="people"
+      :seats="seatsFor(en)"
+      :en="en"
+      replay
       :selected="[]"
       :line="line"
       :cue="cue"

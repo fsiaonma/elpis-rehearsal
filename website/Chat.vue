@@ -4,12 +4,15 @@ import { ArrowUp, AudioLines, RotateCcw } from 'lucide-vue-next'
 import { create, advance, closedPath } from '../app/modules/room/core'
 import { offline } from '../app/modules/room/offline'
 import Studio from './Studio.vue'
+import { dialogue, engineInput, seatsFor } from './dialogue'
 import sample from './example.json'
 
 const props = defineProps({ en: Boolean })
 const t = (zh, en) => (props.en ? en : zh)
 const all = sample.seats.map((s) => s.id)
-const person = (id) => sample.seats.find((s) => s.id === id)
+const people = computed(() => seatsFor(props.en))
+const person = (id) => people.value.find((s) => s.id === id)
+const originals = new WeakMap()
 const room = shallowRef(),
   studio = ref(),
   log = ref(),
@@ -27,7 +30,8 @@ const messages = computed(() =>
   turns.value
     .filter((turn) => turn.events.length)
     .map((turn) => ({
-      text: turn.events[0].text,
+      text: originals.get(turn) ?? turn.events[0].text,
+      opening: !originals.has(turn),
       replies: turn.events.slice(1),
     })),
 )
@@ -80,14 +84,16 @@ async function send() {
   if (!canSend.value) return
   const branch = path.value
   const target = targets.value[branch]
+  const text = drafts.value[branch].trim()
   busy.value = true
   error.value = false
   try {
     room.value = await advance(
       room.value,
-      { branch, text: drafts.value[branch].trim(), address: target ? [target] : all },
+      { branch, text: engineInput(text), address: target ? [target] : all },
       offline,
     )
+    originals.set(room.value.branches[branch].turns.at(-1), text)
     drafts.value[branch] = ''
     await latest()
     input.value?.focus({ preventScroll: true })
@@ -111,12 +117,12 @@ function onEnter(e) {
 <template>
   <div class="scenario" v-if="room">
     <div class="stage">
-      <Studio ref="studio" :lines="lines" :people="sample.seats" :en="en" example @line="active = $event" />
+      <Studio ref="studio" :lines="lines" :en="en" example @line="active = $event" />
       <p>
         {{
           t(
             '点击座位或发言重播。回复由浏览器内的离线规则生成，刷新后重置。',
-            'Tap a seat or message to replay. Replies use local rules in Chinese. Reloading clears the chat.',
+            'Tap a seat or message to replay. Replies follow offline rules in your browser. Reloading clears the chat.',
           )
         }}
       </p>
@@ -133,16 +139,9 @@ function onEnter(e) {
           {{ i ? 'B' : 'A' }} · {{ name }}
         </button>
       </div>
-      <div
-        class="transcript"
-        ref="log"
-        role="log"
-        :aria-label="t('谈判记录', 'Conversation')"
-        tabindex="0"
-        lang="zh-CN"
-      >
+      <div class="transcript" ref="log" role="log" :aria-label="t('谈判记录', 'Conversation')" tabindex="0">
         <template v-for="(item, g) in messages" :key="path + '-' + g">
-          <blockquote>{{ item.text }}</blockquote>
+          <blockquote>{{ item.opening ? dialogue(item.text, en) : item.text }}</blockquote>
           <button
             v-for="(line, i) in item.replies"
             :key="i"
@@ -153,7 +152,7 @@ function onEnter(e) {
             <span
               >{{ person(line.by).name }} · {{ person(line.by).role }}
               <AudioLines v-if="group === g && active === i" /></span
-            >{{ line.text }}
+            >{{ dialogue(line.text, en) }}
           </button>
         </template>
       </div>
@@ -165,14 +164,14 @@ function onEnter(e) {
           rows="2"
           :aria-label="t('你的发言', 'Your message')"
           :placeholder="
-            t('继续谈谈，比如「能先安排职级复核吗？」', 'Continue in Chinese, e.g. 能先安排职级复核吗？')
+            t('继续谈谈，比如「能先安排职级复核吗？」', 'Try asking “Can we schedule a job-level review?”')
           "
           @keydown.enter="onEnter"
         ></textarea>
         <div class="tools">
           <select v-model="targets[path]" :aria-label="t('指定回应者', 'Who should reply?')">
             <option value="">{{ t('问全桌', 'Ask everyone') }}</option>
-            <option v-for="p in sample.seats" :key="p.id" :value="p.id">{{ p.role }} · {{ p.name }}</option>
+            <option v-for="p in people" :key="p.id" :value="p.id">{{ p.role }} · {{ p.name }}</option>
           </select>
           <button type="button" v-if="messages.length > 1" @click="reset" class="reset" :disabled="busy">
             <RotateCcw />{{ t('重来', 'Reset') }}
@@ -321,6 +320,11 @@ select {
 @media (min-width: 951px) and (max-height: 865px) {
   .transcript {
     height: clamp(245px, calc(100dvh - 475px), 370px);
+  }
+}
+@media (min-width: 951px) {
+  .transcript:lang(en) {
+    height: clamp(260px, calc(100dvh - 435px), 485px);
   }
 }
 </style>
