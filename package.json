@@ -1,0 +1,50 @@
+{
+  "name": "elpis-rehearsal",
+  "version": "1.0.0",
+  "description": "预演 · 现实情境模拟器",
+  "scripts": {
+    "dev": "npm run build && npm start",
+    "start": "node --env-file-if-exists=.env server.js",
+    "build:server": "tsc -p tsconfig.json",
+    "build:ui": "vue-tsc -p tsconfig.ui.json && node build.js",
+    "build": "npm run build:server && npm run build:ui",
+    "test": "npm run build:server && node --test tests/*.test.cjs",
+    "verify:business": "npm run build:server && elpis capability verify rehearsal.context && elpis capability verify rehearsal.branch && elpis capability verify rehearsal.agreement && elpis capability verify rehearsal.review && elpis capability verify rehearsal.autonomy && elpis capability verify rehearsal.world && elpis capability verify rehearsal.explore && elpis capability verify rehearsal.causes && node scripts/business.cjs",
+    "verify:ui": "node scripts/browser.cjs",
+    "verify:http": "node scripts/http.cjs",
+    "verify:all": "node scripts/verify-all.cjs",
+    "verify:live": "node --env-file-if-exists=.env scripts/live.cjs",
+    "verify:table": "node --env-file-if-exists=.env scripts/verify-all.cjs --table",
+    "verify:online": "node --env-file-if-exists=.env scripts/verify-all.cjs --live-ui",
+    "verify:live-ui": "node scripts/live-browser.cjs",
+    "verify:restart": "node --env-file-if-exists=.env scripts/restart.cjs",
+    "build:site": "vite build --config website/vite.config.mjs",
+    "preview:site": "vite preview --config website/vite.config.mjs --host 127.0.0.1 --port 9142 --strictPort",
+    "verify:site": "node scripts/site.cjs"
+  },
+  "dependencies": {
+    "@fsiaonma/elpis": "3.0.0",
+    "@langchain/core": "1.5.7",
+    "@nestjs/common": "12.8.0",
+    "@nestjs/core": "12.8.0",
+    "lucide-vue-next": "1.0.0",
+    "md5": "2.3.0",
+    "vue": "3.5.48",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/md5": "2.3.6",
+    "@types/node": "22.20.8",
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "vue-tsc": "3.4.5",
+    "@vitejs/plugin-vue": "6.1.2",
+    "vite": "8.4.6"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.12"
+  }
+}

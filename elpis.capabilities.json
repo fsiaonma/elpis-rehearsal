@@ -1,0 +1,235 @@
+[
+  {
+    "id": "rehearsal.context",
+    "purpose": "只向当前座位提供当前路径被授权的上下文",
+    "contract": "{} → { ready: true }，实际角色视图仅在当前请求内存中可用",
+    "implementation": "app/modules/room/core.ts#contextFor",
+    "entries": [
+      "app/modules/room/room.module.ts",
+      "app/skills/seat.skill.ts"
+    ],
+    "skills": [
+      "seat-context"
+    ],
+    "rules": "sdd/mvp/spec.md",
+    "evidence": "sdd/mvp/spec.md#验收",
+    "verify": "scripts/business.cjs",
+    "analysis": {
+      "sources": [
+        "app/modules",
+        "app/agents",
+        "app/skills"
+      ],
+      "knowledge": [
+        {
+          "category": "business_rule",
+          "title": "身份边界",
+          "quote": "角色上下文互不可见"
+        },
+        {
+          "category": "decision",
+          "title": "报价处理",
+          "quote": "直接报价不成交"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rehearsal.branch",
+    "purpose": "从指定轮之前重说，保留原始路径",
+    "contract": "授权房间、旧路径、轮次和新发言 → 新路径",
+    "implementation": "app/modules/room/core.ts#advance",
+    "entries": [
+      "app/modules/room/room.module.ts"
+    ],
+    "skills": [],
+    "rules": "sdd/mvp/spec.md",
+    "evidence": "sdd/mvp/spec.md#验收",
+    "verify": "scripts/business.cjs",
+    "analysis": {
+      "sources": [
+        "app/modules",
+        "app/agents",
+        "app/skills"
+      ],
+      "knowledge": [
+        {
+          "category": "business_rule",
+          "title": "从指定轮之前重说，保留原始路径",
+          "quote": "重说成功才落新分支"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rehearsal.agreement",
+    "purpose": "将提案和三方接受分开记录",
+    "contract": "当前路径的公开事件 → 每项提案的确认方和共同接受状态",
+    "implementation": "app/modules/room/core.ts#ledger",
+    "entries": [
+      "app/modules/room/room.module.ts"
+    ],
+    "skills": [],
+    "rules": "sdd/mvp/spec.md",
+    "evidence": "sdd/mvp/spec.md#验收",
+    "verify": "scripts/business.cjs",
+    "analysis": {
+      "sources": [
+        "app/modules",
+        "app/agents",
+        "app/skills"
+      ],
+      "knowledge": [
+        {
+          "category": "business_rule",
+          "title": "将提案和三方接受分开记录",
+          "quote": "三方明确确认同一项才显示共同接受"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rehearsal.review",
+    "purpose": "按两条路径的实际分歧引用发言",
+    "contract": "授权房间和两条路径 → 原话、轮次、条件差异和替代说法",
+    "implementation": "app/modules/room/core.ts#compare",
+    "entries": [
+      "app/modules/room/room.module.ts",
+      "app/skills/draft-alternative.skill.ts"
+    ],
+    "skills": [
+      "draft-alternative"
+    ],
+    "rules": "sdd/mvp/spec.md",
+    "evidence": "sdd/mvp/spec.md#验收",
+    "verify": "scripts/business.cjs",
+    "analysis": {
+      "sources": [
+        "app/modules",
+        "app/agents",
+        "app/skills"
+      ],
+      "knowledge": [
+        {
+          "category": "business_rule",
+          "title": "按两条路径的实际分歧引用发言",
+          "quote": "复盘引用来自实际事件"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rehearsal.autonomy",
+    "purpose": "自主协商与信息隔离",
+    "contract": "当前房间和身份 → 生成旁听回合，隐藏私聊与未公开线索",
+    "implementation": "app/modules/room/core.ts#advance",
+    "entries": [
+      "app/modules/room/room.module.ts",
+      "app/skills/conduct-turn.skill.ts"
+    ],
+    "skills": [
+      "conduct-turn"
+    ],
+    "rules": "sdd/simulator/spec.md",
+    "evidence": "sdd/simulator/spec.md#验收",
+    "verify": "scripts/business.cjs",
+    "analysis": {
+      "sources": [
+        "app/modules",
+        "app/agents",
+        "app/skills"
+      ],
+      "knowledge": [
+        {
+          "category": "business_rule",
+          "title": "自主协商与信息隔离",
+          "quote": "角色私下交换只对参与者可见"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rehearsal.world",
+    "purpose": "现场变动和决策人入场",
+    "contract": "场景、已有事件和本轮动作 → 不重复的变动",
+    "implementation": "app/modules/room/world.ts#changes",
+    "entries": [
+      "app/modules/room/room.module.ts"
+    ],
+    "skills": [],
+    "rules": "sdd/simulator/spec.md",
+    "evidence": "sdd/simulator/spec.md#验收",
+    "verify": "scripts/business.cjs",
+    "analysis": {
+      "sources": [
+        "app/modules",
+        "app/agents",
+        "app/skills"
+      ],
+      "knowledge": [
+        {
+          "category": "business_rule",
+          "title": "现场变动和决策人入场",
+          "quote": "模拟事件会改变当前约束"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rehearsal.explore",
+    "purpose": "同起点三路推演",
+    "contract": "授权路径前缀 → 原子新增三个平行分支",
+    "implementation": "app/modules/room/core.ts#explore",
+    "entries": [
+      "app/modules/room/room.module.ts",
+      "app/skills/project-path.skill.ts"
+    ],
+    "skills": [
+      "project-path"
+    ],
+    "rules": "sdd/simulator/spec.md",
+    "evidence": "sdd/simulator/spec.md#验收",
+    "verify": "scripts/business.cjs",
+    "analysis": {
+      "sources": [
+        "app/modules",
+        "app/agents",
+        "app/skills"
+      ],
+      "knowledge": [
+        {
+          "category": "business_rule",
+          "title": "同起点三路推演",
+          "quote": "任何一路失败整组不写入"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rehearsal.causes",
+    "purpose": "复盘引用与因果关系",
+    "contract": "路径内的轮次 → 有向事件和条件图",
+    "implementation": "app/modules/room/world.ts#graph",
+    "entries": [
+      "app/modules/room/room.module.ts"
+    ],
+    "skills": [],
+    "rules": "sdd/simulator/spec.md",
+    "evidence": "sdd/simulator/spec.md#验收",
+    "verify": "scripts/business.cjs",
+    "analysis": {
+      "sources": [
+        "app/modules",
+        "app/agents",
+        "app/skills"
+      ],
+      "knowledge": [
+        {
+          "category": "business_rule",
+          "title": "复盘引用与因果关系",
+          "quote": "因果图只能连到本路径有效的公开事件"
+        }
+      ]
+    }
+  }
+]
