@@ -1,19 +1,18 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
-import { ArrowRight, ArrowUpRight, ArrowDown, Copy, Check, AudioLines } from 'lucide-vue-next'
+import { ref, computed, watch, defineAsyncComponent } from 'vue'
+import { ArrowRight, ArrowUpRight, ArrowDown, Copy, Check } from 'lucide-vue-next'
 import Studio from './Studio.vue'
 import sample from './example.json'
 import table from '../docs/screenshots/desktop-replay.png'
 import worlds from '../docs/screenshots/desktop-worlds.png'
 import cause from '../docs/screenshots/desktop-cause.png'
 
+const Chat = defineAsyncComponent(() => import('./Chat.vue'))
+const elpis = 'https://fsiaonma.github.io/elpis/'
 const props = defineProps({ demo: Boolean })
 const repo = 'https://github.com/fsiaonma/elpis-rehearsal'
 const home = props.demo ? '../' : './'
 const en = ref(false),
-  path = ref(0),
-  active = ref(0),
-  studio = ref(),
   feature = ref(0),
   copied = ref(false)
 try {
@@ -59,8 +58,7 @@ const features = computed(() => [
     cause,
   ],
 ])
-const lines = computed(() => sample.paths[path.value].slice(1))
-const person = (id) => sample.seats.find((p) => p.id === id)
+const lines = sample.paths[0].slice(1)
 const commands = 'git clone ' + repo + '.git\ncd elpis-rehearsal\nnpm ci\nnpm run dev'
 async function copy() {
   try {
@@ -80,12 +78,13 @@ async function copy() {
   <header class="wrap">
     <a class="brand" :href="home"><img :src="home + 'icon.svg'" width="34" height="34" alt="" />Elpis Rehearsal</a>
     <nav>
-      <a class="wide" :href="home + '#features'">{{ t('功能', 'Features') }}</a
-      ><a :href="demo ? home : './demo/'">{{ demo ? t('首页', 'Home') : t('使用示例', 'Example') }}</a
-      ><a class="wide" :href="home + '#start'">{{ t('本地运行', 'Quick start') }}</a
-      ><a class="wide" :href="repo">GitHub <ArrowUpRight /></a
-      ><button class="locale" @click="en = !en">{{ t('EN', '中文') }}</button>
+      <a :href="home + '#features'">{{ t('功能', 'Features') }}</a>
+      <a :href="home + '#start'">{{ t('本地运行', 'Quick start') }}</a>
+      <a :href="home + 'demo/'" :aria-current="demo ? 'page' : undefined">{{ t('使用示例', 'Example') }}</a>
+      <a :href="elpis">{{ t('Elpis 官网', 'Elpis') }}<ArrowUpRight /></a>
+      <a class="wide" :href="repo">GitHub <ArrowUpRight /></a>
     </nav>
+    <button class="locale" @click="en = !en">{{ t('EN', '中文') }}</button>
   </header>
   <main v-if="!demo">
     <section class="hero wrap">
@@ -158,7 +157,7 @@ async function copy() {
             )
           }}
         </p>
-        <a :href="repo + '#模式与隐私'"
+        <a :href="repo + t('/blob/main/README.zh-CN.md#模式与隐私', '#models-and-privacy')"
           >{{ t('配置模型与隐私说明', 'Model setup and privacy') }} <ArrowUpRight
         /></a>
         &nbsp;
@@ -189,44 +188,9 @@ async function copy() {
         )
       }}
     </p>
-    <div class="scenario">
-      <div class="stage">
-        <Studio ref="studio" :lines="lines" :people="sample.seats" :en="en" example @line="active = $event" />
-        <p>
-          {{
-            t(
-              '虚构情境 · 点座位或对话可重播。此页仅回放已生成的内容，不会调用模型。',
-              'Fictional example in the original Chinese. Tap a seat or a line to replay. No live requests.',
-            )
-          }}
-        </p>
-      </div>
-      <div class="script">
-        <div class="choices">
-          <button
-            v-for="(name, i) in [t('直接要结果', 'Ask directly'), t('先定评审', 'Set criteria')]"
-            :key="i"
-            :aria-pressed="path === i"
-            @click="path = i"
-          >
-            {{ i ? 'B' : 'A' }} · {{ name }}
-          </button>
-        </div>
-        <blockquote>{{ sample.paths[path][0].text }}</blockquote>
-        <button
-          v-for="(line, i) in lines"
-          :key="i"
-          :aria-pressed="active === i"
-          class="statement"
-          @click="studio.show(i)"
-        >
-          <span>{{ person(line.by).name }} · {{ person(line.by).role }} <AudioLines v-if="active === i" /></span
-          >{{ line.text }}
-        </button>
-      </div>
-    </div>
+    <Chat :en="en" />
     <section class="lesson block">
-      <h2>{{ t('换个说法，改变了什么？', 'What changed?') }}</h2>
+      <h2>{{ t('两种开场，改变了什么？', 'How did the opening lines differ?') }}</h2>
       <p>
         {{
           t(
@@ -238,8 +202,8 @@ async function copy() {
       <p>
         {{
           t(
-            '自己试试：在本地输入上方情境，点击「加人」邀请决策人。输入 A 的原话并点「问全桌」，再点「重说」，换成 B 的说法。打开对比复盘，看看谁给出了承诺，谁还在等材料。',
-            'Run the app locally. Enter the scenario, invite the decision maker and ask everyone using A. Rewrite your line using B, then compare the two branches. Who committed, and who still needs evidence?',
+            '想试试自己的开场？在本地输入上方情境，点击「加人」邀请决策人。输入 A 的原话并点「问全桌」，再点「重说」，换成 B 的说法。打开对比复盘，看看谁给出了承诺，谁还在等材料。',
+            'To rewrite the opening, run the app locally. Enter the scenario, invite the decision maker and ask everyone using A. Rewrite your line using B, then compare the two branches. Who committed, and who still needs evidence?',
           )
         }}
       </p>
@@ -247,7 +211,7 @@ async function copy() {
     </section>
   </main>
   <footer class="wrap">
-    <span>Elpis Rehearsal</span><a href="https://github.com/fsiaonma/elpis">Elpis 3.0 <ArrowUpRight /></a
+    <span>Elpis Rehearsal</span><a :href="elpis">Elpis 3.0 <ArrowUpRight /></a
     ><a :href="repo">GitHub <ArrowUpRight /></a>
   </footer>
 </template>

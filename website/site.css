@@ -631,3 +631,86 @@ blockquote {
     transition: none !important;
   }
 }
+nav {
+  margin-left: auto;
+  gap: clamp(16px, 2vw, 32px);
+}
+.locale {
+  margin-left: 24px;
+}
+[aria-current='page'] {
+  color: var(--purple);
+  font-weight: 650;
+}
+.example {
+  padding-top: 20px;
+}
+.scenario {
+  padding-top: 30px;
+}
+@media (max-width: 950px) {
+  header {
+    height: auto;
+    flex-wrap: wrap;
+    padding-top: 18px;
+    row-gap: 14px;
+  }
+  .locale {
+    margin-left: auto;
+  }
+  nav {
+    width: 100%;
+    order: 3;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    gap: 5px;
+  }
+  nav a {
+    gap: 2px;
+  }
+  .example h1 {
+    font-size: clamp(26px, 6vw, 38px);
+  }
+  .example > p {
+    font-size: 14px;
+  }
+  .scenario {
+    padding-top: 16px;
+    gap: 14px;
+  }
+  .stage p {
+    margin-top: 6px;
+  }
+  .stage .seats {
+    height: clamp(142px, 32vw, 205px);
+    margin-top: 107px;
+  }
+  .stage .words {
+    font-size: 14px;
+    max-height: 4.8em;
+  }
+}
+@media (max-width: 360px) {
+  nav {
+    font-size: 12px;
+  }
+}
+@media (min-width: 951px) and (max-height: 865px) {
+  body[data-demo] header {
+    height: 70px;
+  }
+  .example {
+    padding-top: 8px;
+  }
+  .example h1 {
+    font-size: 40px;
+    margin: 8px 0;
+  }
+  .example > p {
+    font-size: 15px;
+  }
+  .scenario {
+    padding-top: 22px;
+  }
+}

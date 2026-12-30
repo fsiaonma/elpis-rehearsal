@@ -22,4 +22,4 @@ npm run verify:restart -- --live
 
 [桌面 1440 × 930](screenshots/desktop-history.png) · [手机 390 × 844](screenshots/mobile-history.png)
 
-本机服务单进程运行。访问存档依赖同一浏览器保留的本站 Cookie 和项目下的存档目录。只有已完成的排练操作和复盘会保存。使用方法及限制见 [README](../README.md#恢复历史排练)。
+本机服务单进程运行。访问存档依赖同一浏览器保留的本站 Cookie 和项目下的存档目录。只有已完成的排练操作和复盘会保存。使用方法及限制见 [README](../README.zh-CN.md#恢复历史排练)。
