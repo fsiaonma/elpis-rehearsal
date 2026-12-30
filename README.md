@@ -8,6 +8,8 @@ Practice a difficult conversation before you have it. Ask for a raise, renegotia
 
 [![Elpis Rehearsal roundtable](website/public/cover.png)](https://fsiaonma.github.io/elpis-rehearsal/)
 
+[Reproduce a restart with two branches](docs/resume-branch-b.md#english) · A local exercise with synthetic data, no model key required.
+
 ## Quick start
 
 Install Node.js 22.12 or later and npm 9 or later.

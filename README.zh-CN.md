@@ -10,6 +10,8 @@
 
 [![预演官网](website/public/cover.png)](https://fsiaonma.github.io/elpis-rehearsal/)
 
+[复现重启后只续演 B](docs/resume-branch-b.md#中文) · 合成数据，本机运行，无需模型密钥。
+
 ## 启动和停止
 
 Node.js 22.12+、npm 9+。已有依赖可跳过安装。
