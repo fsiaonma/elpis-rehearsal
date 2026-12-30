@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { usePlatform } from './platform'
+const platform = usePlatform()
+const tr = platform.text
 import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import {
   AtSign,
@@ -64,7 +67,9 @@ const archive = ref<{ rooms: HistoryItem[]; unreadable: number }>({
 })
 const replayPoint = ref<Point>()
 const archiveError = ref('')
+const demo = !!platform.transport
 const localPointer = 'rehearsal:resume'
+const tabPointer = demo ? 'elpis-rehearsal:demo:resume' : 'rehearsal'
 const samples = [
   {
     title: '谈加薪',
@@ -145,7 +150,9 @@ const kind = {
   ask: '追问',
   dispute: '争议',
   accept: '确认',
-  say: '发言',
+  get say() {
+    return platform.english?.value ? 'Statement' : '发言'
+  },
 }
 const messages: Record<string, string> = {
   duplicate: '该姓名已占用，请换一个。',
@@ -198,17 +205,19 @@ async function readStream(res: Response, signal?: AbortSignal) {
 }
 async function api<T>(body: object, signal = controller?.signal): Promise<T> {
   const st = Date.now().toString()
-  const res = await fetch('/api/rehearsal', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    signal,
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/x-ndjson',
-      s_t: st,
-      s_sign: md5('klx05hb3n1c9ujp8uhxbs2ikkiowp212_' + st),
-    },
-  })
+  const res = platform.transport
+    ? await platform.transport(body, signal)
+    : await fetch('/api/rehearsal', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/x-ndjson',
+          s_t: st,
+          s_sign: md5('klx05hb3n1c9ujp8uhxbs2ikkiowp212_' + st),
+        },
+      })
   if (res.headers.get('Content-Type')?.includes('application/x-ndjson')) {
     try {
       return await readStream(res, signal)
@@ -395,12 +404,12 @@ function remember() {
   if (new URLSearchParams(location.search).has('new')) history.replaceState(null, '', location.pathname)
   if (!room.value) return
   const pointer = JSON.stringify([room.value.id, branch.value])
-  sessionStorage.setItem('rehearsal', pointer)
-  localStorage.setItem(localPointer, pointer)
+  sessionStorage.setItem(tabPointer, pointer)
+  if (!demo) localStorage.setItem(localPointer, pointer)
 }
 function clearPointer() {
-  sessionStorage.removeItem('rehearsal')
-  localStorage.removeItem(localPointer)
+  sessionStorage.removeItem(tabPointer)
+  if (!demo) localStorage.removeItem(localPointer)
 }
 async function openHistory() {
   if (busy.value) return
@@ -497,7 +506,7 @@ function restore() {
     modelLabel.value = info.label || '模型服务'
     mode.value = info.configured ? 'live' : 'offline'
     if (new URLSearchParams(location.search).get('new') === '1') return
-    const stored = sessionStorage.getItem('rehearsal') ?? localStorage.getItem(localPointer)
+    const stored = sessionStorage.getItem(tabPointer) ?? (demo ? null : localStorage.getItem(localPointer))
     if (stored) {
       const [id, index] = JSON.parse(stored)
       try {
@@ -526,7 +535,7 @@ function setMode(value: Mode) {
 function setDraft(value: string) {
   halt()
   pending.value = undefined
-  draft.value = value
+  draft.value = tr(value)
   composer.value?.focus()
 }
 const creating = ref(false)
@@ -536,7 +545,7 @@ function cancelCreation() {
 }
 function start(sample?: string) {
   if (busy.value) return
-  if (sample) brief.value = sample
+  if (sample) brief.value = tr(sample)
   if (!brief.value.trim()) return
   menu.value = false
   creating.value = true
@@ -609,7 +618,9 @@ function edit(n: number, alternative?: string) {
   panel.value = ''
   if (busy.value) return
   if (before.value === undefined) oldDraft.value = draft.value
-  draft.value = alternative ?? current.value!.turns[n].events.find((e) => e.by === 'me')?.text ?? ''
+  draft.value = alternative
+    ? tr(alternative)
+    : (current.value!.turns[n].events.find((e) => e.by === 'me')?.text ?? '')
   before.value = n
   paused.value = false
   error.value = ''
@@ -685,7 +696,7 @@ function confirmOffer(offer: Speech) {
   halt()
   picked.value = []
   pending.value = offer
-  draft.value = '我确认接受「' + offer.text + '」'
+  draft.value = tr('我确认接受「' + offer.text + '」')
   sheet.value = false
   pathsOpen.value = false
 }
@@ -829,15 +840,19 @@ function keepReply() {
   clearTimeout(timer)
   acting.value = false
 }
+const displaySeats = computed(() =>
+  demo ? seats.value.map((p) => ({ ...p, name: tr(p.name), role: tr(p.role) })) : seats.value,
+)
+const displayLine = computed(() => {
+  const line = onStage.value
+  return demo && line && line.by !== 'me' ? { ...line, text: tr(line.text) } : line
+})
 function stageLast() {
   const line = onStage.value
   if (line && line.by !== 'me' && !ended.value) perform(line)
 }
 function leaveMentions(event: FocusEvent) {
-  if (
-    event.relatedTarget instanceof Node &&
-    !(event.currentTarget as HTMLElement).contains(event.relatedTarget)
-  )
+  if (event.relatedTarget instanceof Node && !(event.currentTarget as HTMLElement).contains(event.relatedTarget))
     mentions.value = false
 }
 function mention(id: Seat) {
@@ -889,9 +904,7 @@ async function invite(decision = false) {
   if (!decision && !role) return
   const origin = ended.value ? turns.value.length - 1 : before.value
   const fork = origin !== undefined
-  const originalText = fork
-    ? current.value?.turns[origin]?.events.find((e) => e.by === 'me')?.text
-    : undefined
+  const originalText = fork ? current.value?.turns[origin]?.events.find((e) => e.by === 'me')?.text : undefined
   busy.value = true
   inviteError.value = ''
   try {
@@ -1002,57 +1015,59 @@ watch(modal, async (open) => {
 <template>
   <div class="page" :class="{ inRoom: room }" @click="closeMenus" @keydown.esc="closeDialogs">
     <header class="nav" :inert="modal">
-      <div class="brand">
-        <img :src="'/dist/prod/icon.svg'" width="32" height="32" alt="" />
-        <strong>预演</strong>
-      </div>
+      <component :is="demo ? 'a' : 'div'" :href="demo ? '../' : undefined" class="brand">
+        <img :src="demo ? '../icon.svg' : '/dist/prod/icon.svg'" width="32" height="32" alt="" />
+        <strong>{{ tr('预演') }}</strong>
+      </component>
       <button
         v-if="scene"
         class="sceneTitle"
-        aria-label="议题与条件"
-        title="议题与条件"
+        :aria-label="tr('议题与条件')"
+        :title="tr('议题与条件')"
         :aria-expanded="sheet"
         @click="openSheet"
       >
-        <span>{{ scene.title }}</span><ChevronDown />
+        <span>{{ tr(scene.title) }}</span><ChevronDown />
       </button>
       <div class="controls">
         <button
           class="plain historyButton"
-          aria-label="历史排练"
-          title="历史排练"
+          :aria-label="tr('历史排练')"
+          :title="tr('历史排练')"
           :disabled="busy"
           @click="openHistory"
         >
-          <History /><span>历史排练</span>
+          <History /><span>{{ tr('历史排练') }}</span>
         </button>
         <button
           v-if="room"
           class="plain newRoom"
-          aria-label="新排练"
-          title="新排练"
+          :aria-label="tr('新排练')"
+          :title="tr('新排练')"
           :disabled="busy"
           @click="reset"
         >
-          <Plus /><span>新排练</span>
+          <Plus /><span>{{ tr('新排练') }}</span>
         </button>
+        <slot name="language" />
       </div>
     </header>
 
     <main v-if="!room" class="lobby" :inert="modal">
       <section class="welcome">
         <Stage />
-        <h1>想先预演哪场对话？</h1>
+        <h1>{{ tr('想先预演哪场对话？') }}</h1>
         <p>
-          {{ mode === 'live' ? 'AI 分饰不同角色' : '离线体验使用预设角色' }}，你可以先旁听，也可以随时加入。
+          {{ tr(mode === 'live' ? 'AI 分饰不同角色' : '离线体验使用预设角色')
+          }}{{ tr('，你可以先旁听，也可以随时加入。') }}
         </p>
         <div class="inputbox">
           <textarea
             v-model="brief"
-            aria-label="描述对话"
+            :aria-label="tr('描述对话')"
             maxlength="800"
             rows="3"
-            placeholder="说说你要和谁谈，想争取什么……"
+            :placeholder="tr('说说你要和谁谈，想争取什么……')"
             @keydown="onKey"
             :disabled="busy"
           ></textarea>
@@ -1061,19 +1076,27 @@ watch(modal, async (open) => {
               <button
                 class="plain"
                 :aria-expanded="menu"
-                :aria-label="mode === 'live' ? '真实模型' : '离线合成'"
+                :aria-label="tr(mode === 'live' ? '真实模型' : '离线合成')"
                 :disabled="busy"
                 @click="menu = !menu"
               >
-                <i :class="{ live: mode === 'live' }"></i>{{ mode === 'offline' ? '离线合成' : modelLabel
+                <i :class="{ live: mode === 'live' }"></i>{{ tr(mode === 'offline' ? '离线合成' : modelLabel)
                 }}<ChevronDown />
               </button>
               <div v-if="menu" class="drop">
                 <button v-for="m in ['live', 'offline'] as const" :key="m" @click="setMode(m)">
                   <span
-                    >{{ m === 'live' ? '真实模型' : '离线合成'
+                    >{{ tr(m === 'live' ? '真实模型' : '离线合成')
                     }}<small>{{
-                      m === 'live' ? (configured ? modelLabel : '待配置模型密钥') : '仅本地规则，无实时 AI'
+                      tr(
+                        m === 'offline'
+                          ? '仅本地规则，无实时 AI'
+                          : demo
+                            ? '示例数据，无实时 AI'
+                            : configured
+                              ? modelLabel
+                              : '待配置模型密钥',
+                      )
                     }}</small></span
                   ><Check v-if="mode === m" />
                 </button>
@@ -1082,8 +1105,8 @@ watch(modal, async (open) => {
             <small v-if="brief.length > 650">{{ brief.length }} / 800</small>
             <button
               class="send"
-              aria-label="进入排练室"
-              title="进入排练室 · Enter"
+              :aria-label="tr('进入排练室')"
+              :title="tr('进入排练室 · Enter')"
               :disabled="!brief.trim() || busy"
               @click="start()"
             >
@@ -1092,31 +1115,33 @@ watch(modal, async (open) => {
           </div>
         </div>
         <div v-if="error" class="error" role="alert">
-          {{ error }}<button @click="retry?.()"><RefreshCw />重试</button>
+          {{ tr(error) }}<button @click="retry?.()"><RefreshCw />{{ tr('重试') }}</button>
         </div>
         <div class="samples">
           <template v-if="creating">
-            <span role="status">正在准备对话{{ elapsed >= 3 ? ' · ' + elapsed + ' 秒' : '…' }}</span>
-            <button @click="cancelCreation">取消</button>
+            <span role="status"
+              >{{ tr('正在准备对话') }}{{ tr(elapsed >= 3 ? ' · ' + elapsed + ' 秒' : '…') }}</span
+            >
+            <button @click="cancelCreation">{{ tr('取消') }}</button>
           </template>
           <template v-else>
             <button
               v-for="s in samples"
               :key="s.title"
-              :title="s.text"
+              :title="tr(s.text)"
               @click="start(s.text)"
               :disabled="busy"
             >
-              <component :is="s.icon" />{{ s.title }}
+              <component :is="s.icon" />{{ tr(s.title) }}
             </button>
           </template>
         </div>
       </section>
       <footer>
         <span>{{
-          mode === 'offline' ? '仅本机模拟，无实时 AI' : '对话将发送至所选模型，按量计费，请隐去敏感信息'
+          tr(mode === 'offline' ? '仅本机模拟，无实时 AI' : '对话将发送至所选模型，按量计费，请隐去敏感信息')
         }}</span>
-        <button aria-label="排练帮助" @click="showHelp"><CircleHelp />怎么用</button>
+        <button :aria-label="tr('排练帮助')" @click="showHelp"><CircleHelp />{{ tr('怎么用') }}</button>
       </footer>
     </main>
 
@@ -1127,35 +1152,32 @@ watch(modal, async (open) => {
           class="plain invite"
           @click="showInvite"
           :disabled="busy || !!pending"
-          aria-label="添加角色"
+          :aria-label="tr('添加角色')"
         >
-          <UserRoundPlus />加人
+          <UserRoundPlus />{{ tr('加人') }}
         </button>
-        <button
-          class="plain logToggle"
-          @click="toggleRecords"
-          :aria-label="records ? '回到圆桌' : '对话记录'"
-        >
-          <component :is="records ? Users : ScrollText" />{{ records ? '圆桌' : '展开记录' }}
+        <button class="plain logToggle" @click="toggleRecords" :aria-label="tr(records ? '回到圆桌' : '对话记录')">
+          <component :is="records ? Users : ScrollText" />{{ tr(records ? '圆桌' : '展开记录') }}
         </button>
-        <button class="plain pathButton" aria-label="路径与轮次" :disabled="busy" @click="openTimeline">
-          <GitBranch />{{ letter(branch) }} · {{ turns.length ? '第 ' + turns.length + ' 轮' : '开场'
+        <button class="plain pathButton" :aria-label="tr('路径与轮次')" :disabled="busy" @click="openTimeline">
+          <GitBranch />{{ letter(branch) }} · {{ tr(turns.length ? '第 ' + turns.length + ' 轮' : '开场')
           }}<ChevronDown />
         </button>
         <button
           v-if="current.turns.length && !ended && before === undefined"
           class="plain recap"
-          aria-label="因果复盘"
+          :aria-label="tr('因果复盘')"
           :disabled="busy"
           @click="openPanel('map')"
         >
-          <Workflow />复盘
+          <Workflow />{{ tr('复盘') }}
         </button>
       </div>
       <div v-if="!records" class="stage" :data-round="turns.length">
         <Table
-          :seats="seats"
-          :line="onStage"
+          :seats="displaySeats"
+          :en="platform.english?.value"
+          :line="displayLine"
           :cue="cue"
           :talking="acting"
           :disabled="busy || paused || !!ended || !!pending"
@@ -1170,7 +1192,7 @@ watch(modal, async (open) => {
           :class="{ logbook: records }"
           ref="chat"
           role="log"
-          aria-label="对话记录"
+          :aria-label="tr('对话记录')"
           aria-live="polite"
           @scroll="trackScroll"
           @wheel="readEarlier"
@@ -1179,46 +1201,50 @@ watch(modal, async (open) => {
           <div class="line left" :class="{ current: onStage?.id === 'opening' }">
             <Portrait seat="left" />
             <small
-              ><button aria-label="回看开场" @click="replay(opening)" :disabled="busy || paused">
-                {{ scene.left.name }}<span>{{ scene.left.role }}</span>
+              ><button :aria-label="tr('回看开场')" @click="replay(opening)" :disabled="busy || paused">
+                {{ tr(scene.left.name) }}<span>{{ tr(scene.left.role) }}</span>
               </button></small
             >
-            <p>{{ scene.opening }}</p>
+            <p>{{ tr(scene.opening) }}</p>
           </div>
           <section v-for="(turn, n) in turns" :key="n">
             <div class="round">
               <span
-                >第 {{ n + 1 }} 轮{{
-                  turn.kind === 'join'
-                    ? ' · 邀请入席'
-                    : turn.kind === 'proxy'
-                      ? ' · 策略代演'
-                      : turn.kind === 'user'
-                        ? ''
-                        : ' · 自主协商'
+                >{{ tr('第') }} {{ n + 1 }} {{ tr('轮')
+                }}{{
+                  tr(
+                    turn.kind === 'join'
+                      ? ' · 邀请入席'
+                      : turn.kind === 'proxy'
+                        ? ' · 策略代演'
+                        : turn.kind === 'user'
+                          ? ''
+                          : ' · 自主协商',
+                  )
                 }}</span
               >
             </div>
             <template v-for="e in turn.events.filter((e) => e.by === 'me')" :key="e.id">
               <div class="line me" :class="{ current: onStage?.id === e.id }">
                 <small
-                  ><button :disabled="busy || paused" @click="replay(e)" aria-label="回看我的发言">我</button
-                  ><button :disabled="busy" @click="edit(n)"><RotateCcw />重说</button></small
+                  ><button :disabled="busy || paused" @click="replay(e)" :aria-label="tr('回看我的发言')">
+                    {{ tr('我') }}</button
+                  ><button :disabled="busy" @click="edit(n)"><RotateCcw />{{ tr('重说') }}</button></small
                 >
-                <p>{{ e.text }}</p>
+                <p>{{ turn.kind === 'proxy' || e.kind === 'accept' ? tr(e.text) : e.text }}</p>
               </div>
             </template>
             <div v-if="turn.kind === 'private'" class="asideTalk">
               <LockKeyhole />
               <div>
-                <b>{{ scene.left.name }} 和 {{ scene.right.name }} 正在私下磋商</b>
-                <p>谈话内容不公开。继续旁听，看看他们愿意带回什么条件。</p>
+                <b>{{ tr(scene.left.name) }} {{ tr('和') }} {{ tr(scene.right.name) }} {{ tr('正在私下磋商') }}</b>
+                <p>{{ tr('谈话内容不公开。继续旁听，看看他们愿意带回什么条件。') }}</p>
               </div>
             </div>
             <div v-for="shift in turn.shifts" :key="shift.code" class="dispatch">
               <Radio />
               <div>
-                <b>{{ shift.title }}</b> · {{ shift.text }}
+                <b>{{ tr(shift.title) }}</b> · {{ tr(shift.text) }}
               </div>
             </div>
             <div
@@ -1233,42 +1259,40 @@ watch(modal, async (open) => {
                 <button
                   @click="replay(e)"
                   :disabled="busy || paused"
-                  :aria-label="'回看' + name(e.by) + '的发言'"
-                  :title="'回看第 ' + (n + 1) + ' 轮发言'"
+                  :aria-label="tr('回看' + name(e.by) + '的发言')"
+                  :title="tr('回看第 ' + (n + 1) + ' 轮发言')"
                 >
-                  {{ name(e.by) }}<span>{{ kind[e.kind] }}</span>
-                  <i
-                    v-if="onStage?.id === e.id"
-                    class="signal"
-                    :class="{ playing: acting }"
-                    aria-hidden="true"
+                  {{ tr(name(e.by)) }}<span>{{ tr(kind[e.kind]) }}</span>
+                  <i v-if="onStage?.id === e.id" class="signal" :class="{ playing: acting }" aria-hidden="true"
                     ><i></i><i></i><i></i
                   ></i>
                   <Play v-else class="replayIcon" />
                 </button>
               </small>
-              <p>{{ e.text }}</p>
+              <p>{{ tr(e.text) }}</p>
               <button
                 class="askGuest"
                 v-if="canRespond && n === turns.length - 1 && e.id === turn.events.at(-1)?.id && !paused"
                 :disabled="busy || !!pending"
                 @click="requestReply"
               >
-                <CornerDownRight />请{{ guest?.name }}回应
+                <CornerDownRight />{{ tr('请' + guest?.name + '回应') }}
               </button>
               <button
                 class="discover"
                 @click="openSheet"
-                aria-label="查看新线索"
+                :aria-label="tr('查看新线索')"
                 v-for="d in turn.discoveries.filter((c) => c.by === e.by)"
                 :key="d.by"
               >
-                <Lightbulb />{{ d.text }}
+                <Lightbulb />{{ tr(d.text) }}
               </button>
             </div>
           </section>
           <div v-if="submitting" class="line me sending">
-            <small>我<span>发送中</span></small>
+            <small
+              >{{ tr('我') }}<span>{{ tr('发送中') }}</span></small
+            >
             <p>{{ draft }}</p>
           </div>
           <div
@@ -1278,66 +1302,76 @@ watch(modal, async (open) => {
             :class="[line.by, { current: onStage?.by === line.by }]"
           >
             <Portrait :seat="line.by" />
-            <small>{{ name(line.by) }}<span>本轮尚未保存</span></small>
-            <p>{{ line.text }}</p>
+            <small
+              >{{ tr(name(line.by)) }}<span>{{ tr('本轮尚未保存') }}</span></small
+            >
+            <p>{{ tr(line.text) }}</p>
           </div>
         </div>
-        <button v-if="away" class="jumpLatest" aria-label="回到最新发言" @click="jumpToLatest">
-          <ArrowDown />最新
+        <button v-if="away" class="jumpLatest" :aria-label="tr('回到最新发言')" @click="jumpToLatest">
+          <ArrowDown />{{ tr('最新') }}
         </button>
       </div>
       <div class="compose">
         <div v-if="error" class="error" role="alert">
-          {{ error }}<button @click="retry?.()"><RefreshCw />重试</button>
+          {{ tr(error) }}<button @click="retry?.()"><RefreshCw />{{ tr('重试') }}</button>
         </div>
         <div v-if="busy && !error && !modal" class="waiting" role="status">
           <LoaderCircle class="spin" />{{
-            nextSpeaker
-              ? '等待' + name(nextSpeaker) + '回应 · ' + (previews.length + 1) + ' / ' + waitingFor.length
-              : progress || (floorBusy ? '等待依次发言…' : '等待回应…')
+            tr(
+              nextSpeaker
+                ? '等待' + name(nextSpeaker) + '回应 · ' + (previews.length + 1) + ' / ' + waitingFor.length
+                : progress || (floorBusy ? '等待依次发言…' : '等待回应…'),
+            )
           }}
         </div>
         <div v-if="ended" class="notice">
-          <span>本场已结束</span>
-          <button :disabled="busy" @click="openTimeline"><RotateCcw />换个说法</button>
+          <span>{{ tr('本场已结束') }}</span>
+          <button :disabled="busy" @click="openTimeline"><RotateCcw />{{ tr('换个说法') }}</button>
           <button v-if="room.branches.length > 1" :disabled="busy" @click="compare()">
-            <GitCompare />对比复盘
+            <GitCompare />{{ tr('对比复盘') }}
           </button>
-          <button class="primary" :disabled="busy" @click="openPanel('map')">因果复盘<ArrowUpRight /></button>
+          <button class="primary" :disabled="busy" @click="openPanel('map')">
+            {{ tr('因果复盘') }}<ArrowUpRight />
+          </button>
         </div>
         <div v-else-if="paused" class="notice">
-          已暂停，草稿已保留<button class="primary" @click="paused = false"><Play />继续</button>
+          {{ tr('已暂停，草稿已保留')
+          }}<button class="primary" @click="paused = false"><Play />{{ tr('继续') }}</button>
         </div>
         <template v-else>
           <div v-if="before !== undefined && !submitting" class="between changing">
-            <span><GitBranch />重说第 {{ before + 1 }} 轮 · 原路径保留</span
-            ><button :disabled="busy" @click="cancel">取消</button>
+            <span><GitBranch />{{ tr('重说第') }} {{ before + 1 }} {{ tr('轮 · 原路径保留') }}</span
+            ><button :disabled="busy" @click="cancel">{{ tr('取消') }}</button>
           </div>
           <div v-if="pending && !submitting" class="between changing">
-            发言后将记录你的承诺<button :disabled="busy" @click="setDraft('')">取消</button>
+            {{ tr('发言后将记录你的承诺')
+            }}<button :disabled="busy" @click="setDraft('')">{{ tr('取消') }}</button>
           </div>
           <div v-else-if="picked.length" class="between changing addressed">
-            <span>请 {{ addressedNames }} 回应</span
-            ><button aria-label="取消点名" :disabled="busy" @click="picked = []"><X /></button>
+            <span>{{ tr('请' + addressedNames + '回应') }}</span
+            ><button :aria-label="tr('取消点名')" :disabled="busy" @click="picked = []"><X /></button>
           </div>
           <div v-else-if="(!turns.length || before !== undefined) && !busy" class="hints">
-            <button v-for="(idea, i) in ideas" :key="idea" @click="setDraft(idea)" :title="idea">
+            <button v-for="(idea, i) in ideas" :key="idea" @click="setDraft(idea)" :title="tr(idea)">
               <PenLine />{{
-                scene.type === 'salary'
-                  ? i
-                    ? '争取晋升'
-                    : '提出涨幅'
-                  : scene.type === 'renew'
+                tr(
+                  scene.type === 'salary'
                     ? i
-                      ? '附带条件'
-                      : '直接让价'
-                    : scene.type === 'launch'
+                      ? '争取晋升'
+                      : '提出涨幅'
+                    : scene.type === 'renew'
                       ? i
-                        ? '分批试用'
-                        : '提出延期'
-                      : i
-                        ? '先试一周'
-                        : '询问顾虑'
+                        ? '附带条件'
+                        : '直接让价'
+                      : scene.type === 'launch'
+                        ? i
+                          ? '分批试用'
+                          : '提出延期'
+                        : i
+                          ? '先试一周'
+                          : '询问顾虑',
+                )
               }}
             </button>
           </div>
@@ -1346,15 +1380,15 @@ watch(modal, async (open) => {
               <div class="mentions" @click.stop @focusout="leaveMentions">
                 <button
                   class="icon mention"
-                  aria-label="选择回应人"
-                  title="点名回应"
+                  :aria-label="tr('选择回应人')"
+                  :title="tr('点名回应')"
                   :aria-expanded="mentions"
                   :disabled="busy || !!pending"
                   @click="mentions = !mentions"
                 >
                   <AtSign />
                 </button>
-                <div v-if="mentions" class="peopleList" role="group" aria-label="选择回应人">
+                <div v-if="mentions" class="peopleList" role="group" :aria-label="tr('选择回应人')">
                   <button
                     v-for="person in seats"
                     :key="person.id"
@@ -1363,7 +1397,7 @@ watch(modal, async (open) => {
                   >
                     <Portrait :seat="person.id" />
                     <span
-                      >{{ person.name }}<small>{{ person.role }}</small></span
+                      >{{ tr(person.name) }}<small>{{ tr(person.role) }}</small></span
                     >
                     <Check v-if="picked.includes(person.id)" />
                   </button>
@@ -1373,25 +1407,27 @@ watch(modal, async (open) => {
                 ref="composer"
                 v-model="visibleDraft"
                 @input="halt"
-                aria-label="你的发言"
+                :aria-label="tr('你的发言')"
                 maxlength="600"
                 rows="1"
                 :readonly="!!pending || busy"
                 :placeholder="
-                  submitting
-                    ? ''
-                    : before !== undefined
-                      ? '换个说法…'
-                      : picked.length
-                        ? '想问他们什么？'
-                        : '说说你的想法…'
+                  tr(
+                    submitting
+                      ? ''
+                      : before !== undefined
+                        ? '换个说法…'
+                        : picked.length
+                          ? '想问他们什么？'
+                          : '说说你的想法…',
+                  )
                 "
                 @keydown="onKey"
               ></textarea>
               <button
                 class="send"
-                :aria-label="before !== undefined ? '开新分支' : '发言'"
-                :title="before !== undefined ? '开新分支' : '发言 · Enter'"
+                :aria-label="tr(before !== undefined ? '开新分支' : '发言')"
+                :title="tr(before !== undefined ? '开新分支' : '发言 · Enter')"
                 :disabled="!draft.trim() || busy"
                 @click="send"
               >
@@ -1404,17 +1440,19 @@ watch(modal, async (open) => {
                   class="plain floor"
                   @click="floor"
                   :disabled="busy || !!pending"
-                  :aria-label="picked.length ? '请点名角色发言' : '全桌发言'"
-                  :title="draft.trim() ? '发送当前发言，按顺序请他们回应' : '按座位或点名顺序依次发言'"
+                  :aria-label="tr(picked.length ? '请点名角色发言' : '全桌发言')"
+                  :title="tr(draft.trim() ? '发送当前发言，按顺序请他们回应' : '按座位或点名顺序依次发言')"
                 >
                   <MessagesSquare />{{
-                    draft.trim()
-                      ? picked.length
-                        ? '发送提问'
-                        : '问全桌'
-                      : picked.length
-                        ? '请发言'
-                        : '全桌发言'
+                    tr(
+                      draft.trim()
+                        ? picked.length
+                          ? '发送提问'
+                          : '问全桌'
+                        : picked.length
+                          ? '请发言'
+                          : '全桌发言',
+                    )
                   }}
                 </button>
                 <template v-if="before === undefined">
@@ -1423,16 +1461,16 @@ watch(modal, async (open) => {
                     :disabled="(busy && !auto) || !!pending"
                     @click="toggleAuto"
                     :class="{ running: auto }"
-                    :aria-label="auto ? '停止旁听' : '自动旁听'"
-                    title="自动旁听，最多三轮"
+                    :aria-label="tr(auto ? '停止旁听' : '自动旁听')"
+                    :title="tr('自动旁听，最多三轮')"
                   >
-                    <component :is="auto ? CircleStop : Headphones" />{{ auto ? '停止旁听' : '旁听' }}
+                    <component :is="auto ? CircleStop : Headphones" />{{ tr(auto ? '停止旁听' : '旁听') }}
                   </button>
                   <button
                     v-if="!auto"
                     class="icon single"
-                    aria-label="旁听一轮"
-                    title="旁听一轮"
+                    :aria-label="tr('旁听一轮')"
+                    :title="tr('旁听一轮')"
                     @click="observe"
                     :disabled="busy || !!pending"
                   >
@@ -1440,183 +1478,202 @@ watch(modal, async (open) => {
                   </button>
                 </template>
                 <button class="plain" @click="openPanel('explore')" :disabled="busy">
-                  <GitFork />平行推演
+                  <GitFork />{{ tr('平行推演') }}
                 </button>
               </div>
-              <button class="icon pause" aria-label="暂停" title="暂停" @click="pause">
+              <button class="icon pause" :aria-label="tr('暂停')" :title="tr('暂停')" @click="pause">
                 <Pause />
               </button>
             </div>
           </div>
         </template>
         <footer>
-          <span>{{ mode === 'live' ? modelLabel : '离线合成' }} · 本机加密保存</span>
-          <button aria-label="排练帮助" title="排练帮助" @click="showHelp">
+          <span>{{ tr(mode === 'live' ? modelLabel : '离线合成') }} {{ tr('· 本机加密保存') }}</span>
+          <button :aria-label="tr('排练帮助')" :title="tr('排练帮助')" @click="showHelp">
             <CircleHelp />
           </button>
         </footer>
       </div>
     </main>
     <div class="overlay" v-if="inviting" @click.self="closeDialogs">
-      <article class="inviteDialog" role="dialog" aria-modal="true" aria-label="添加角色">
-        <button class="icon close" aria-label="关闭邀请" @click="closeDialogs" :disabled="busy"><X /></button>
-        <h2>邀请谁入席？</h2>
-        <p v-if="ended">这场排练已结束。邀请后会从收场前开一条新路径，保留原记录。</p>
-        <p v-else-if="before !== undefined">邀请后会从第 {{ before + 1 }} 轮前开一条新路径，原记录保留。</p>
-        <p v-else>新角色会听到本路径的公开讨论，可以独立提出意见。</p>
+      <article class="inviteDialog" role="dialog" aria-modal="true" :aria-label="tr('添加角色')">
+        <button class="icon close" :aria-label="tr('关闭邀请')" @click="closeDialogs" :disabled="busy">
+          <X />
+        </button>
+        <h2>{{ tr('邀请谁入席？') }}</h2>
+        <p v-if="ended">{{ tr('这场排练已结束。邀请后会从收场前开一条新路径，保留原记录。') }}</p>
+        <p v-else-if="before !== undefined">
+          {{ tr('邀请后会从第') }} {{ before + 1 }} {{ tr('轮前开一条新路径，原记录保留。') }}
+        </p>
+        <p v-else>{{ tr('新角色会听到本路径的公开讨论，可以独立提出意见。') }}</p>
         <button class="decisionInvite" v-if="!guest" :disabled="busy" @click="invite(true)">
-          <Users />邀请本场决策人<ArrowRight />
+          <Users />{{ tr('邀请本场决策人') }}<ArrowRight />
         </button>
         <form v-if="!overCapacity" @submit.prevent="invite()">
           <label
-            >角色<input
-              aria-label="角色"
+            >{{ tr('角色')
+            }}<input
+              :aria-label="tr('角色')"
               v-model="roleJob"
               required
               maxlength="18"
-              placeholder="例如，财务负责人"
+              :placeholder="tr('例如，财务负责人')"
           /></label>
           <label
-            >姓名 · 选填<input
-              aria-label="姓名"
+            >{{ tr('姓名 · 选填')
+            }}<input
+              :aria-label="tr('姓名')"
               v-model="roleName"
               maxlength="12"
-              placeholder="默认用角色称呼"
+              :placeholder="tr('默认用角色称呼')"
           /></label>
           <label class="wide"
-            >独立立场 · 选填<textarea
-              aria-label="独立立场"
+            >{{ tr('独立立场 · 选填')
+            }}<textarea
+              :aria-label="tr('独立立场')"
               v-model="focus"
               rows="2"
               maxlength="80"
-              placeholder="例如，关心长期人力成本，希望分阶段调整"
+              :placeholder="tr('例如，关心长期人力成本，希望分阶段调整')"
             ></textarea>
           </label>
           <small class="wide">{{
-            mode === 'live'
-              ? '立场仅发送给该角色的模型，请勿输入敏感信息。'
-              : '离线合成只按角色使用预设规则，不分析立场。'
+            tr(
+              mode === 'live'
+                ? '立场仅发送给该角色的模型，请勿输入敏感信息。'
+                : '离线合成只按角色使用预设规则，不分析立场。',
+            )
           }}</small>
           <button class="primary wide" type="submit" :disabled="busy || !roleJob.trim()">
-            <Plus />加入圆桌
+            <Plus />{{ tr('加入圆桌') }}
           </button>
         </form>
-        <p role="alert" class="error" v-if="inviteError">{{ inviteError }}</p>
+        <p role="alert" class="error" v-if="inviteError">{{ tr(inviteError) }}</p>
       </article>
     </div>
     <div class="overlay" v-if="sheet && room && scene && current" @click.self="closeDialogs">
-      <aside class="shown" role="dialog" aria-modal="true" aria-label="议题与条件">
+      <aside class="shown" role="dialog" aria-modal="true" :aria-label="tr('议题与条件')">
         <div class="between">
-          <h2>议题与条件</h2>
-          <button class="icon" aria-label="关闭议题" @click="closeDialogs">
+          <h2>{{ tr('议题与条件') }}</h2>
+          <button class="icon" :aria-label="tr('关闭议题')" @click="closeDialogs">
             <X />
           </button>
         </div>
-        <small>{{ scene.title }} · 已模拟 {{ turns.filter((t) => t.kind !== 'join').length * 5 }} 分钟</small>
+        <small
+          >{{ tr(scene.title) }} {{ tr('· 已模拟') }} {{ tr(turns.filter((t) => t.kind !== 'join').length * 5) }}
+          {{ tr('分钟') }}</small
+        >
         <div class="roster">
           <div v-for="s in seats" :key="s.id" class="seat">
-            <Portrait :seat="s.id" /><b>{{ s.name }}</b
-            >{{ s.role }}
+            <Portrait :seat="s.id" /><b>{{ tr(s.name) }}</b
+            >{{ tr(s.role) }}
           </div>
         </div>
         <div class="chips">
-          <span v-for="topic in scene.topics" :key="topic">{{ topic }}</span>
+          <span v-for="topic in scene.topics" :key="topic">{{ tr(topic) }}</span>
         </div>
         <ul>
-          <li v-for="fact in scene.facts" :key="fact">{{ fact }}</li>
+          <li v-for="fact in scene.facts" :key="fact">{{ tr(fact) }}</li>
         </ul>
         <hr />
         <div class="decision" v-if="decision">
           <Radio />
           <div>
-            <b>{{ decision.label }}</b><small
-              >{{ guest?.name }} · 第 {{ decision.round }} 轮 · 仅流程决定</small
+            <b>{{ tr(decision.label) }}</b><small
+              >{{ tr(guest?.name) }} {{ tr('· 第') }} {{ decision.round }} {{ tr('轮 · 仅流程决定') }}</small
             >
           </div>
         </div>
         <div class="notebook">
           <h2>
-            <Lightbulb />已知线索 <small>{{ discoveries.length }} / 2</small>
+            <Lightbulb />{{ tr('已知线索') }} <small>{{ discoveries.length }} / 2</small>
           </h2>
           <small v-if="!discoveries.length"
-            >各方掌握不同信息。问问{{
-              scene.type === 'salary'
-                ? '评审限制和绩效材料'
-                : scene.type === 'renew'
-                  ? '付款期限和服务保障'
-                  : scene.type === 'launch'
-                    ? '首批用户和回滚预案'
-                    : '各方的顾虑和执行条件'
+            >{{ tr('各方掌握不同信息。问问')
+            }}{{
+              tr(
+                scene.type === 'salary'
+                  ? '评审限制和绩效材料'
+                  : scene.type === 'renew'
+                    ? '付款期限和服务保障'
+                    : scene.type === 'launch'
+                      ? '首批用户和回滚预案'
+                      : '各方的顾虑和执行条件',
+              )
             }}。</small
           >
           <p v-for="d in discoveries" :key="d.by">
-            <b>{{ name(d.by) }} · 第 {{ d.round }} 轮</b>{{ d.text }}
+            <b>{{ tr(name(d.by)) }} {{ tr('· 第') }} {{ d.round }} {{ tr('轮') }}</b
+            >{{ tr(d.text) }}
           </p>
         </div>
         <div v-if="changes.length" class="fieldnotes">
-          <h2><Radio />现场变化</h2>
+          <h2><Radio />{{ tr('现场变化') }}</h2>
           <p v-for="s in changes" :key="s.code">
-            <b>第 {{ s.round }} 轮 · {{ s.title }}</b
-            >{{ s.text }}
+            <b>{{ tr('第') }} {{ s.round }} {{ tr('轮 ·') }} {{ tr(s.title) }}</b
+            >{{ tr(s.text) }}
           </p>
         </div>
-        <h2>提议与承诺</h2>
-        <small v-if="before !== undefined">当前只显示重说前的记录</small>
+        <h2>{{ tr('提议与承诺') }}</h2>
+        <small v-if="before !== undefined">{{ tr('当前只显示重说前的记录') }}</small>
         <p class="empty" v-if="!current.conditions.offers.some((o) => parseInt(o.id) <= turns.length)">
-          还没有提议。三方明确接受同一条件后，才会记为共同承诺。
+          {{ tr('还没有提议。三方明确接受同一条件后，才会记为共同承诺。') }}
         </p>
         <template v-for="o in current.conditions.offers" :key="o.id">
           <div v-if="parseInt(o.id) <= turns.length" class="offer">
-            <small>第 {{ parseInt(o.id) }} 轮 · {{ name(o.by) }} 提议</small>
-            <p>{{ o.text }}</p>
+            <small
+              >{{ tr('第') }} {{ tr(parseInt(o.id)) }} {{ tr('轮 ·') }} {{ tr(name(o.by)) }}
+              {{ tr('提议') }}</small
+            >
+            <p>{{ tr(o.text) }}</p>
             <b v-if="before === undefined">{{
-              o.agreed
-                ? '✓ 三方已接受'
-                : o.confirmed.length > 1
-                  ? '待确认 · ' + o.confirmed.map((id) => name(id)).join('、') + ' 已表态'
-                  : '待确认 · 尚未达成'
+              tr(
+                o.agreed
+                  ? '✓ 三方已接受'
+                  : o.confirmed.length > 1
+                    ? '待确认 · ' + o.confirmed.map((id) => name(id)).join('、') + ' 已表态'
+                    : '待确认 · 尚未达成',
+              )
             }}</b>
             <button
               v-if="!o.confirmed.includes('me') && before === undefined && !ended"
               :disabled="busy || paused"
               @click="confirmOffer(o)"
             >
-              接受这项提议<ChevronRight />
+              {{ tr('接受这项提议') }}<ChevronRight />
             </button>
           </div>
         </template>
         <hr />
-        <h2>待讨论</h2>
+        <h2>{{ tr('待讨论') }}</h2>
         <ul>
-          <li v-for="q in scene.open" :key="q">{{ q }}</li>
+          <li v-for="q in scene.open" :key="q">{{ tr(q) }}</li>
         </ul>
         <template v-if="turns.length"
           ><p
-            v-for="e in turns
-              .at(-1)
-              ?.events.filter((e) => e.by !== 'me' && ['dispute', 'ask'].includes(e.kind))"
+            v-for="e in turns.at(-1)?.events.filter((e) => e.by !== 'me' && ['dispute', 'ask'].includes(e.kind))"
             :key="e.id"
             class="follow"
           >
-            <b>{{ name(e.by) }} · {{ kind[e.kind] }}</b
-            >{{ e.text }}
+            <b>{{ tr(name(e.by)) }} · {{ tr(kind[e.kind]) }}</b
+            >{{ tr(e.text) }}
           </p></template
         >
       </aside>
     </div>
     <div class="overlay" v-if="pathsOpen && current && room" @click.self="closeDialogs">
-      <article class="timeline" role="dialog" aria-modal="true" aria-label="路径与轮次">
-        <button class="icon close" aria-label="关闭路径" @click="closeDialogs">
+      <article class="timeline" role="dialog" aria-modal="true" :aria-label="tr('路径与轮次')">
+        <button class="icon close" :aria-label="tr('关闭路径')" @click="closeDialogs">
           <X />
         </button>
-        <h2>路径 {{ letter(branch) }} · {{ current.turns.length }} 轮</h2>
-        <p>选一轮换个说法，原路径会保留。</p>
+        <h2>{{ tr('路径') }} {{ letter(branch) }} · {{ current.turns.length }} {{ tr('轮') }}</h2>
+        <p>{{ tr('选一轮换个说法，原路径会保留。') }}</p>
         <div class="rail" ref="timeline">
-          <span>开场</span>
+          <span>{{ tr('开场') }}</span>
           <button
             v-for="(t, i) in current.turns"
             :key="i"
-            :title="t.events[0]?.text ?? '私下磋商'"
+            :title="tr(t.events[0]?.text ?? '私下磋商')"
             :disabled="busy"
             :class="{
               selected: before === i || (before === undefined && i === current.turns.length - 1),
@@ -1625,7 +1682,7 @@ watch(modal, async (open) => {
           >
             {{ i + 1 }}
           </button>
-          <small v-if="!current.turns.length">发言后，时间线会出现在这里</small>
+          <small v-if="!current.turns.length">{{ tr('发言后，时间线会出现在这里') }}</small>
         </div>
         <div v-if="room.branches.length > 1" class="paths">
           <button
@@ -1637,24 +1694,28 @@ watch(modal, async (open) => {
           >
             <CornerDownRight />{{ letter(i) }} ·
             {{
-              b.strategy ??
-              (b.parent === null ? '原路径' : '从 ' + letter(b.parent) + ' 第 ' + (b.from + 1) + ' 轮改写')
+              tr(
+                b.strategy ??
+                  (b.parent === null ? '原路径' : '从 ' + letter(b.parent) + ' 第 ' + (b.from + 1) + ' 轮改写'),
+              )
             }}
-            · {{ b.turns.length }} 轮
+            · {{ b.turns.length }} {{ tr('轮') }}
           </button>
         </div>
         <div class="traceActions">
-          <button v-if="ended" @click="openPanel('explore')" :disabled="busy"><GitFork />平行推演</button>
+          <button v-if="ended" @click="openPanel('explore')" :disabled="busy">
+            <GitFork />{{ tr('平行推演') }}
+          </button>
           <button
             v-if="current.batch !== undefined || room.branches.some((b) => b.batch)"
             @click="openPanel('explore', current.batch ?? room.branches.filter((b) => b.batch).at(-1)?.batch)"
             :disabled="busy"
           >
-            <Waypoints />推演图
+            <Waypoints />{{ tr('推演图') }}
           </button>
 
           <button v-if="room.branches.length > 1" class="primary" @click="compare()" :disabled="busy">
-            <GitCompare />对比复盘
+            <GitCompare />{{ tr('对比复盘') }}
           </button>
         </div>
       </article>
@@ -1677,9 +1738,9 @@ watch(modal, async (open) => {
         role="dialog"
         aria-modal="true"
         :class="['simDialog', panel]"
-        :aria-label="panel === 'map' ? '因果复盘' : '平行推演'"
+        :aria-label="tr(panel === 'map' ? '因果复盘' : '平行推演')"
       >
-        <button class="icon close" aria-label="关闭" @click="closeDialogs">
+        <button class="icon close" :aria-label="tr('关闭')" @click="closeDialogs">
           <X />
         </button>
         <Causal
@@ -1713,111 +1774,141 @@ watch(modal, async (open) => {
       </article>
     </div>
     <div class="overlay" v-if="review || help" @click.self="closeDialogs">
-      <article role="dialog" aria-modal="true" :aria-label="help ? '排练帮助' : '对比复盘'" :class="{ help }">
-        <button class="icon close" aria-label="关闭" @click="closeDialogs">
+      <article role="dialog" aria-modal="true" :aria-label="tr(help ? '排练帮助' : '对比复盘')" :class="{ help }">
+        <button class="icon close" :aria-label="tr('关闭')" @click="closeDialogs">
           <X />
         </button>
         <template v-if="help">
-          <h2><BookOpen />怎么排练？</h2>
+          <h2><BookOpen />{{ tr('怎么排练？') }}</h2>
           <p>
-            点「加人」邀请决策人或添加最多三名新角色。点座位或输入框左侧的 @
-            可多选，顺序就是发言顺序。输入问题后点「问全桌」可请所有人依次回应。直接提问，或点「请发言」让他们接着讨论。
+            {{
+              tr(
+                '点「加人」邀请决策人或添加最多三名新角色。点座位或输入框左侧的 @ 可多选，顺序就是发言顺序。输入问题后点「问全桌」可请所有人依次回应。直接提问，或点「请发言」让他们接着讨论。',
+              )
+            }}
           </p>
           <p>
-            「全桌发言」让每人依次回应。新增角色负责提供意见，三方承诺仍由你和两位原谈判方确认。点聊天记录里的名字，圆桌会重演那句发言。点「展开记录」可放大阅读。
+            {{
+              tr(
+                '「全桌发言」让每人依次回应。新增角色负责提供意见，三方承诺仍由你和两位原谈判方确认。点聊天记录里的名字，圆桌会重演那句发言。点「展开记录」可放大阅读。',
+              )
+            }}
           </p>
           <p>
-            写下你想和谁谈、想争取什么，或选一个场景直接开始。请使用化名。以「私密：」开头的结尾段落会在生成场景前丢弃。
+            {{
+              tr(
+                '写下你想和谁谈、想争取什么，或选一个场景直接开始。请使用化名。以「私密：」开头的结尾段落会在生成场景前丢弃。',
+              )
+            }}
           </p>
           <p>
-            你可以直接发言，也可以点「旁听」让角色先谈三轮。点旁边的单步按钮只听一轮。每轮对话模拟五分钟，邀请入席不计时，角色和结果均为虚构。
+            {{
+              tr(
+                '你可以直接发言，也可以点「旁听」让角色先谈三轮。点旁边的单步按钮只听一轮。每轮对话模拟五分钟，邀请入席不计时，角色和结果均为虚构。',
+              )
+            }}
           </p>
-          <p>点顶部的场景名查看角色、线索和提议。谈完可以说「今天就到这里」，再点「复盘」查看转折。</p>
+          <p>{{ tr('点顶部的场景名查看角色、线索和提议。谈完可以说「今天就到这里」，再点「复盘」查看转折。') }}</p>
           <p>
-            点路径字母回到任一轮重说，或用「平行推演」试三种策略。原路径会保留，点路径字母即可切换或对比。
+            {{
+              tr('点路径字母回到任一轮重说，或用「平行推演」试三种策略。原路径会保留，点路径字母即可切换或对比。')
+            }}
           </p>
           <p>
-            对话、分支和复盘加密保存在本机，用同一浏览器打开「历史排练」即可恢复。清除本站 Cookie
-            会失去访问权限。草稿不保存。
+            {{
+              tr(
+                '对话、分支和复盘加密保存在本机，用同一浏览器打开「历史排练」即可恢复。清除本站 Cookie 会失去访问权限。草稿不保存。',
+              )
+            }}
           </p>
         </template>
         <template v-else-if="review">
-          <h2><GitCompare />对比复盘</h2>
-          <small v-if="replayPoint" class="savedReview">已存复盘 · 按生成时的进度展示</small>
+          <h2><GitCompare />{{ tr('对比复盘') }}</h2>
+          <small v-if="replayPoint" class="savedReview">{{ tr('已存复盘 · 按生成时的进度展示') }}</small>
           <div class="reviewHead">
-            第 {{ review.round }} 轮出现分歧
+            {{ tr('第') }} {{ review.round }} {{ tr('轮出现分歧') }}
             <label v-if="!replayPoint && room && room.branches.length > 2"
-              >对照
+              >{{ tr('对照') }}
               <select
-                aria-label="选择对照路径"
+                :aria-label="tr('选择对照路径')"
                 :value="against"
                 @change="compare(Number(($event.target as HTMLSelectElement).value))"
               >
                 <option v-for="(_, n) in room.branches" :key="n" :value="n" :disabled="n === branch">
-                  路径 {{ letter(n) }}
+                  {{ tr('路径') }} {{ letter(n) }}
                 </option>
               </select></label
             >
           </div>
-          <p v-if="review.evidence" class="summary">AI 选出的关键发言与决策人原话</p>
+          <p v-if="review.evidence" class="summary">{{ tr('AI 选出的关键发言与决策人原话') }}</p>
           <template v-else-if="canCite">
             <button class="primary" :disabled="busy" @click="compare(against, true)">
-              {{ busy ? '正在核对原话…' : 'AI 提取关键句' }}
+              {{ tr(busy ? '正在核对原话…' : 'AI 提取关键句') }}
             </button>
-            <p v-if="error" role="alert">{{ error }}</p>
+            <p v-if="error" role="alert">{{ tr(error) }}</p>
           </template>
-          <p v-else class="summary"><b v-if="room?.mode === 'live'">AI 复盘 · </b>{{ review.summary }}</p>
+          <p v-else class="summary">
+            <b v-if="room?.mode === 'live'">{{ tr('AI 复盘 ·') }} </b>{{ tr(review.summary) }}
+          </p>
           <div class="comparison">
             <section v-for="(side, i) in review.sides" :key="side.branch">
               <h3>
-                路径 {{ letter(side.branch) }}
-                <small>{{ side.strategy }}</small>
+                {{ tr('路径') }} {{ letter(side.branch) }}
+                <small>{{ tr(side.strategy) }}</small>
               </h3>
               <div v-if="review.evidence" class="quote">
-                <small>第 {{ review.evidence[i].round }} 轮 · 我的发言</small>
-                <p>“{{ review.evidence[i].text }}”</p>
+                <small>{{ tr('第') }} {{ tr(review.evidence[i].round) }} {{ tr('轮 · 我的发言') }}</small>
+                <p>“{{ tr(review.evidence[i].text) }}”</p>
               </div>
               <div v-if="side.decision && side.decision.round >= review.round" class="quote">
                 <small
-                  >第 {{ side.decision.round }} 轮 · {{ side.guest?.name }} · {{ side.decision.label }}</small
+                  >{{ tr('第') }} {{ tr(side.decision.round) }} {{ tr('轮 ·') }} {{ tr(side.guest?.name) }} ·
+                  {{ tr(side.decision.label) }}</small
                 >
-                <p>“{{ side.decision.text }}”</p>
+                <p>“{{ tr(side.decision.text) }}”</p>
               </div>
               <div v-else-if="side.latest" class="quote">
-                <small>第 {{ side.latest.round }} 轮 · {{ name(side.latest.by, side.branch) }}</small>
-                <p>“{{ side.latest.text }}”</p>
+                <small
+                  >{{ tr('第') }} {{ tr(side.latest.round) }} {{ tr('轮 ·') }}
+                  {{ tr(name(side.latest.by, side.branch)) }}</small
+                >
+                <p>“{{ tr(side.latest.text) }}”</p>
               </div>
               <details :open="!side.latest && !side.decision">
-                <summary>分歧原话与条件</summary>
+                <summary>{{ tr('分歧原话与条件') }}</summary>
                 <div class="quote" v-for="q in side.quotes" :key="q.id">
-                  <small>{{ name(q.by, side.branch) }} · 第 {{ q.round }} 轮 · {{ kind[q.kind] }}</small>
-                  <p>“{{ q.text }}”</p>
+                  <small
+                    >{{ tr(name(q.by, side.branch)) }} {{ tr('· 第') }} {{ q.round }} {{ tr('轮 ·') }}
+                    {{ tr(kind[q.kind]) }}</small
+                  >
+                  <p>“{{ tr(q.text) }}”</p>
                 </div>
-                <small v-if="side.action === 'unchanged'">原路径停留在分叉点</small>
+                <small v-if="side.action === 'unchanged'">{{ tr('原路径停留在分叉点') }}</small>
                 <p v-for="item in side.updates" :key="item.id" class="reviewEvent">
-                  第 {{ item.round }} 轮 · {{ item.title }}　{{ item.text }}
+                  {{ tr('第') }} {{ item.round }} {{ tr('轮 ·') }} {{ tr(item.title) }}　{{ tr(item.text) }}
                 </p>
                 <div class="result">
-                  截至第 {{ side.last }} 轮 · {{ side.pending }} 项待确认，{{ side.agreed }}
-                  项共同接受
-                  <p v-if="side.terms.length">本轮提及 · {{ side.terms.join('、') }}</p>
+                  {{ tr('截至第') }} {{ tr(side.last) }} {{ tr('轮 ·') }} {{ tr(side.pending) }}
+                  {{ tr('项待确认，') }}{{ tr(side.agreed) }} {{ tr('项共同接受') }}
+                  <p v-if="side.terms.length">{{ tr('本轮提及 ·') }} {{ tr(side.terms.join('、')) }}</p>
                   <p
                     v-for="o in side.offers.filter(
                       (o) => parseInt(o.id) !== review?.round || o.confirmed.length > 1,
                     )"
                     :key="o.id"
                   >
-                    {{ o.agreed ? '已接受' : '待确认' }} · 第 {{ parseInt(o.id) }} 轮「{{ o.text }}」
+                    {{ tr(o.agreed ? '已接受' : '待确认') }} {{ tr('· 第') }} {{ tr(parseInt(o.id)) }}
+                    {{ tr('轮「') }}{{ tr(o.text) }}{{ tr('」') }}
                   </p>
                 </div>
               </details>
             </section>
           </div>
           <div class="suggestion">
-            <b>再试一句</b>
-            <p>{{ review.suggestion }}</p>
+            <b>{{ tr('再试一句') }}</b>
+            <p>{{ tr(review.suggestion) }}</p>
             <button class="primary" @click="useSuggestion(review.round - 1, review.suggestion)">
-              带回第 {{ review.round }} 轮<ArrowRight />
+              {{ tr('带回第') }} {{ review.round }} {{ tr('轮') }}<ArrowRight />
             </button>
           </div>
         </template>

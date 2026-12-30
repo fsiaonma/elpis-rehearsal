@@ -89,11 +89,33 @@ export function dialogue(text, en) {
   return (urgent ? 'Time is short. ' : '') + (translations.get(body) ?? body)
 }
 
-// Recognize the same limited set of salary topics in English as in the
+// Recognize the same limited set of scenario topics in English as in the
 // offline rules. The chat renders the user's unmodified message.
 export function engineInput(text) {
   if (/^(end (the )?(negotiation|rehearsal)|adjourn)[.!]?$/i.test(text)) return '结束谈判'
   return text
+    .replace(
+      /\b(manager|director|supervisor|budget|project|payment|discount|support|finance|rollback|testing|competitor)\b/gi,
+      (word) =>
+        ({
+          manager: '主管',
+          director: '总监',
+          supervisor: '主管',
+          budget: '预算',
+          project: '项目',
+          payment: '付款',
+          discount: '折扣',
+          support: '服务',
+          finance: '财务',
+          rollback: '回滚',
+          testing: '测试',
+          competitor: '竞品',
+        })[word.toLowerCase()],
+    )
+    .replace(/\b(two|2)[ -]years?\b/gi, '两年')
+    .replace(/\bquarter(s|ly)?\b/gi, '季度')
+    .replace(/\b(early payment|pay earlier)\b/gi, '提前回款')
+    .replace(/\b(i have|i’ve|i've|i already) submitted\b/gi, '已提交')
     .replace(/\b(promotion|promote(?:d)?)\b/gi, '晋升')
     .replace(/\b(job[- ]?level|grade|level review)\b/gi, '职级')
     .replace(/\b(four|4) weeks?\b/gi, '四周')

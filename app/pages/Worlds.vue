@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { usePlatform } from './platform'
+const platform = usePlatform()
+const tr = platform.text
 import { computed, ref } from 'vue'
 import {
   GitFork,
@@ -52,19 +55,20 @@ const left = ref(0),
   right = ref(1)
 </script>
 <template>
-  <h2><GitFork />平行推演</h2>
+  <h2><GitFork />{{ tr('平行推演') }}</h2>
   <template v-if="batch === undefined">
     <p class="caption">
-      从同一时刻出发，让{{
-        room.mode === 'offline' ? '离线规则' : '策略代理'
-      }}替你尝试三种说法，再旁听一轮。你可以接管任一路径。
+      {{ tr('从同一时刻出发，让') }}{{ tr(room.mode === 'offline' ? '离线规则' : '策略代理')
+      }}{{ tr('替你尝试三种说法，再旁听一轮。你可以接管任一路径。') }}
     </p>
     <label class="chooseOrigin"
-      ><Compass />起点 · 路径 {{ letter(branch) }}
-      <select aria-label="推演起点" v-model="origin" :disabled="busy">
-        <option v-for="(_, n) in root.turns" :key="n" :value="n">第 {{ n + 1 }} 轮之前</option>
+      ><Compass />{{ tr('起点 · 路径') }} {{ letter(branch) }}
+      <select :aria-label="tr('推演起点')" v-model="origin" :disabled="busy">
+        <option v-for="(_, n) in root.turns" :key="n" :value="n">
+          {{ tr('第') }} {{ n + 1 }} {{ tr('轮之前') }}
+        </option>
         <option v-if="!root.turns.at(-1)?.end" :value="root.turns.length">
-          此刻 · 已完成 {{ root.turns.length }} 轮
+          {{ tr('此刻 · 已完成') }} {{ root.turns.length }} {{ tr('轮') }}
         </option>
       </select>
     </label>
@@ -77,35 +81,37 @@ const left = ref(0),
       <section v-for="(item, i) in list" :key="item">
         <b
           ><em>{{ letter(room.branches.length + i) }}</em
-          >{{ item }}</b
+          >{{ tr(item) }}</b
         >
-        <p>{{ descriptions[i] }}</p>
+        <p>{{ tr(descriptions[i]) }}</p>
       </section>
     </div>
     <small class="caption"
       >{{
-        room.mode === 'offline'
-          ? '本次使用合成规则，不会向外发送对话。'
-          : '本次最多调用 19 次模型，格式异常时最多额外重试 3 次。'
-      }}原路径保持不变。</small
+        tr(
+          room.mode === 'offline'
+            ? '本次使用合成规则，不会向外发送对话。'
+            : '本次最多调用 19 次模型，格式异常时最多额外重试 3 次。',
+        )
+      }}{{ tr('原路径保持不变。') }}</small
     >
-    <div class="error" v-if="error" role="alert">{{ error }}</div>
+    <div class="error" v-if="error" role="alert">{{ tr(error) }}</div>
     <div class="act">
-      <button v-if="busy" @click="$emit('stop')">取消推演</button>
+      <button v-if="busy" @click="$emit('stop')">{{ tr('取消推演') }}</button>
       <button class="primary" :disabled="busy" @click="$emit('run', origin)">
         <LoaderCircle class="spin" v-if="busy" /><GitFork v-else />{{
-          busy ? progress || '三条路径推演中…' : error ? '重试推演' : '推演三条路径'
+          tr(busy ? progress || '三条路径推演中…' : error ? '重试推演' : '推演三条路径')
         }}
       </button>
     </div>
   </template>
   <template v-else>
     <p class="caption">
-      路径 {{ letter(routes[0].parent!) }} · 从第 {{ routes[0].from + 1 }} 轮开始分叉 ·
-      {{ room.mode === 'live' ? '模型代演' : '离线合成' }}
+      {{ tr('路径') }} {{ letter(routes[0].parent!) }} {{ tr('· 从第') }} {{ tr(routes[0].from + 1) }}
+      {{ tr('轮开始分叉 ·') }} {{ tr(room.mode === 'live' ? '模型代演' : '离线合成') }}
     </p>
     <div class="startNode">
-      <Route />{{ routes[0].from === 0 ? room.scene.opening : '共同经历了 ' + routes[0].from + ' 轮' }}
+      <Route />{{ tr(routes[0].from === 0 ? room.scene.opening : '共同经历了 ' + routes[0].from + ' 轮') }}
     </div>
     <div class="fan">
       <svg viewBox="0 0 600 45" preserveAspectRatio="none">
@@ -113,48 +119,50 @@ const left = ref(0),
       </svg>
     </div>
     <div class="jump">
-      <button v-for="(b, k) in routes" :key="k" @click="jump(k)">{{ letter(b.id) }} {{ b.strategy }}</button>
+      <button v-for="(b, k) in routes" :key="k" @click="jump(k)">{{ letter(b.id) }} {{ tr(b.strategy) }}</button>
     </div>
     <div class="cards" ref="canvas">
       <section v-for="b in routes" :key="b.id">
         <b
           ><em>{{ letter(b.id) }}</em
-          >{{ b.strategy }}</b
+          >{{ tr(b.strategy) }}</b
         >
-        <p class="move">{{ b.turns[b.from].events[0].text }}</p>
+        <p class="move">{{ tr(b.turns[b.from].events[0].text) }}</p>
         <ArrowDown />
         <div
           class="note"
           v-for="s in b.world.shifts.filter((x) => x.round > b.from && x.round <= b.from + 2)"
           :key="s.code"
         >
-          <Radio />{{ s.title }}
+          <Radio />{{ tr(s.title) }}
         </div>
         <div v-for="(t, i) in b.turns.slice(b.from, b.from + 2)" :key="i" class="step">
-          <small>第 {{ b.from + i + 1 }} 轮 · {{ i ? '自主协商' : '现场回应' }}</small>
+          <small
+            >{{ tr('第') }} {{ tr(b.from + i + 1) }} {{ tr('轮 ·') }} {{ tr(i ? '自主协商' : '现场回应') }}</small
+          >
           <p v-for="e in t.events.filter((e) => e.by !== 'me')" :key="e.id">
-            <strong>{{ names(e.by, b.id) }}</strong>　{{ e.text }}
+            <strong>{{ tr(names(e.by, b.id)) }}</strong>　{{ tr(e.text) }}
           </p>
-          <p class="clue" v-for="d in t.discoveries" :key="d.by"><Lightbulb />{{ d.text }}</p>
+          <p class="clue" v-for="d in t.discoveries" :key="d.by"><Lightbulb />{{ tr(d.text) }}</p>
         </div>
-        <button @click="$emit('choose', b.id)">接管路径 {{ letter(b.id) }}<ArrowRight /></button>
+        <button @click="$emit('choose', b.id)">{{ tr('接管路径') }} {{ letter(b.id) }}<ArrowRight /></button>
       </section>
     </div>
     <div class="compareBar">
-      <button @click="$emit('reset')">换个起点</button>
-      <select aria-label="左侧路径" v-model="left">
-        <option v-for="(b, i) in routes" :value="i" :key="i">{{ letter(b.id) }} · {{ b.strategy }}</option>
+      <button @click="$emit('reset')">{{ tr('换个起点') }}</button>
+      <select :aria-label="tr('左侧路径')" v-model="left">
+        <option v-for="(b, i) in routes" :value="i" :key="i">{{ letter(b.id) }} · {{ tr(b.strategy) }}</option>
       </select>
-      <span>和</span>
-      <select aria-label="右侧路径" v-model="right">
-        <option v-for="(b, i) in routes" :value="i" :key="i">{{ letter(b.id) }} · {{ b.strategy }}</option>
+      <span>{{ tr('和') }}</span>
+      <select :aria-label="tr('右侧路径')" v-model="right">
+        <option v-for="(b, i) in routes" :value="i" :key="i">{{ letter(b.id) }} · {{ tr(b.strategy) }}</option>
       </select>
       <button
         class="primary"
         :disabled="left === right || busy"
         @click="$emit('compare', routes[left].id, routes[right].id)"
       >
-        <GitCompare />比较两条
+        <GitCompare />{{ tr('比较两条') }}
       </button>
     </div>
   </template>

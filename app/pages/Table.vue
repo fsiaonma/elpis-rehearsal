@@ -38,7 +38,15 @@ const speaker = computed(() => layout.value.find((p) => p.id === active.value))
   <div
     class="seats"
     role="group"
-    :aria-label="replay ? (en ? 'Replay a speaker at the table' : '谈判桌，点击座位重播') : '谈判桌，点击座位点名'"
+    :aria-label="
+      replay
+        ? en
+          ? 'Replay a speaker at the table'
+          : '谈判桌，点击座位重播'
+        : en
+          ? 'Select speakers at the table'
+          : '谈判桌，点击座位点名'
+    "
     :class="{ crowded: layout.length > 4 }"
   >
     <div
@@ -116,7 +124,7 @@ const speaker = computed(() => layout.value.find((p) => p.id === active.value))
       class="seat"
       :class="[p.id, { lit: p.id === active, picked: selected.includes(p.id) }]"
       :disabled="disabled"
-      :aria-label="(replay ? (en ? 'Replay ' : '重播') : '点名') + p.name + ' · ' + p.role"
+      :aria-label="(replay ? (en ? 'Replay ' : '重播') : en ? 'Select ' : '点名') + p.name + ' · ' + p.role"
       :aria-pressed="selected.includes(p.id)"
       :style="p.style"
       :title="p.name + ' · ' + p.role"

@@ -1,0 +1,81 @@
+/* Only the Pages shell has a home link and a language selector. */
+.nav a.brand {
+  color: inherit;
+  text-decoration: none;
+}
+.locale {
+  display: flex;
+  gap: 1px;
+  border-radius: 24px;
+  padding: 3px;
+  background: #eeecf4;
+}
+.locale button {
+  padding: 0 9px;
+  min-width: 40px;
+  height: 28px;
+  border-radius: 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.locale button[aria-pressed='true'] {
+  color: var(--accent);
+  background: white;
+  font-weight: 650;
+  box-shadow: 0 1px 5px #39305e20;
+}
+:lang(en) .welcome h1 {
+  font-size: clamp(27px, 4.1vw, 52px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+@media (max-width: 1080px) {
+  .inRoom .nav .plain span {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .nav .controls {
+    gap: 4px;
+  }
+  .nav .historyButton span {
+    display: none;
+  }
+  .locale button {
+    font-size: 12px;
+    min-width: 32px;
+    padding: 0 5px;
+  }
+  :lang(en) .samples {
+    flex-wrap: wrap;
+  }
+  :lang(en) .context button,
+  :lang(en) .tools button {
+    gap: 4px;
+    font-size: 12px;
+  }
+  :lang(en) .inRoom .brand strong {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  :lang(en) .context .lucide,
+  :lang(en) .hints .lucide {
+    display: none;
+  }
+  .inRoom .nav {
+    gap: 4px;
+  }
+  :lang(en) .tools .plain {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 700px) and (min-height: 740px) {
+  :lang(en) .stage .seats {
+    margin-top: 104px;
+  }
+  :lang(en) .stage .words {
+    font-size: 14px;
+    max-height: 4.65em;
+  }
+}

@@ -33,15 +33,14 @@ The development command builds the server and UI, then starts one process. Stop 
 
 ## Usage example
 
-[Try the salary negotiation](https://fsiaonma.github.io/elpis-rehearsal/demo/). You took over a cross-team project and want a 20% raise. Your manager wants evidence of impact, HR needs a basis for review and the director controls approval.
+[Open the online rehearsal room](https://fsiaonma.github.io/elpis-rehearsal/demo/). It opens in Chinese by default. Select **EN** for English. The website and rehearsal room share the language setting within the current tab.
 
-1. Select **A** to ask for a decision today or **B** to ask about review criteria, ownership and a written response.
-2. Select **EN** and type “Can we schedule a job-level review first?” Choose HR or the whole table. Press Enter to send or Shift+Enter for a new line.
-3. Switch paths and try the same follow-up. Check who agreed to a review and whether anyone actually approved the raise.
+1. Choose **Pay raise**, or describe your own scenario. Invite the decision maker or add a participant with a name and role.
+2. Ask “Can we agree on a 20% raise today?” Select individual seats or ask the entire table. Click a speaker in the transcript to replay their response.
+3. Choose **Rewrite** next to your message. Ask “Can we agree on review criteria and a date for written feedback?” Send it to start a second path.
+4. Open the path selector to compare both attempts. Use **Explore** to simulate three strategies from the same turn, then take over one path. Open **Review** to examine the original messages and decisions.
 
-The website opens in Chinese. Switch between **中文** and **EN** in the header. Your choice follows you between pages in the same tab. Switching languages translates the built-in dialogue and leaves your own words and drafts unchanged. The example uses offline rules in your browser. The two conversations and their drafts are independent. Reset clears the current path. Reloading clears both. Messages stay in the tab and incur no model charges.
-
-To reproduce this locally, enter the [scenario and opening lines](website/example.json), invite the decision maker, and ask the whole table using A. Rewrite that line using B and compare both branches. For other scenarios, try a customer asking for a discount in exchange for a longer contract or a team considering a limited rollout instead of a full launch.
+The online demo runs the same Vue interface as the local app. It uses scripted responses and rule-based reviews, with no model requests. Use fictional details. Completed turns, paths and reviews stay in this tab’s session storage and survive a refresh. Closing the tab clears demo history. Use the local application for persistent encrypted archives and live models.
 
 ## Models and privacy
 
@@ -92,6 +91,6 @@ The optional commands `npm run verify:live`, `npm run verify:online`, `npm run v
 
 ## Website and deployment
 
-Run `npm run build:site`, then `npm run preview:site` for a local preview on port 9142. Run `npm run verify:site` to test the production build in Chrome. The example imports the same [offline engine](app/modules/room/offline.ts) as the local application.
+Run `npm run build:site`, then `npm run preview:site` for a local preview on port 9142. Run `npm run verify:site` to test the production build in Chrome. Both entry points mount [Room.vue](app/pages/Room.vue) and use the same [command service](app/modules/room/service.ts). The [demo adapter](website/demo/client.js) replaces the archive and model runner.
 
 Pushes to main trigger the [Pages workflow](.github/workflows/pages.yml). Only `dist-site/` goes to GitHub Pages. Server code, model credentials, local archives and logs stay out of the deployment.

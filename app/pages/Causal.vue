@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { usePlatform } from './platform'
+const platform = usePlatform()
+const tr = platform.text
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import {
   Workflow,
@@ -59,39 +62,41 @@ function focus(n: Node) {
 </script>
 <template>
   <h2>
-    <Workflow />因果复盘 <small>路径 {{ label }}</small>
+    <Workflow />{{ tr('因果复盘') }} <small>{{ tr('路径') }} {{ tr(label) }}</small>
   </h2>
-  <small v-if="through !== undefined" class="savedReview">已存复盘 · 截至第 {{ through }} 轮</small>
-  <p class="explain">选择一个节点，追溯它回应了什么、接下来又发生了什么。</p>
+  <small v-if="through !== undefined" class="savedReview"
+    >{{ tr('已存复盘 · 截至第') }} {{ tr(through) }} {{ tr('轮') }}</small
+  >
+  <p class="explain">{{ tr('选择一个节点，追溯它回应了什么、接下来又发生了什么。') }}</p>
   <div v-if="thinking" class="coach" role="status">
-    {{ drafting ? '正在根据当时已知的信息拟写下一句…' : 'AI 正在核对公开记录，寻找值得重试的转折点…' }}
+    {{ tr(drafting ? '正在根据当时已知的信息拟写下一句…' : 'AI 正在核对公开记录，寻找值得重试的转折点…') }}
   </div>
   <div v-else-if="error" class="coach" role="alert">
-    {{ error }} <button @click="$emit('retry')">重新分析</button>
+    {{ tr(error) }} <button @click="$emit('retry')">{{ tr('重新分析') }}</button>
   </div>
   <div v-else-if="insight && anchor" class="coach">
     <button @click="focus(anchor)">
-      AI 复盘 · 第 {{ anchor.round }} 轮 · {{ anchor.title }} <ArrowUpRight />
+      {{ tr('AI 复盘 · 第') }} {{ anchor.round }} {{ tr('轮 ·') }} {{ tr(anchor.title) }} <ArrowUpRight />
     </button>
-    <p>{{ insight.summary }}</p>
-    <p>换个说法　「{{ insight.suggestion }}」</p>
+    <p>{{ tr(insight.summary) }}</p>
+    <p>{{ tr('换个说法 「') }}{{ tr(insight.suggestion) }}{{ tr('」') }}</p>
     <button @click="$emit('edit', anchor.round - 1, insight.suggestion)">
-      带回第 {{ anchor.round }} 轮 <RotateCcw />
+      {{ tr('带回第') }} {{ anchor.round }} {{ tr('轮') }} <RotateCcw />
     </button>
   </div>
   <div class="causalPicker">
-    <button aria-label="上一轮" :disabled="!at" @click="at--"><ChevronLeft /></button>
-    <select aria-label="复盘轮次" v-model="at">
-      <option :value="0">开场</option>
-      <option v-for="n in limit" :key="n" :value="n">第 {{ n }} 轮</option>
+    <button :aria-label="tr('上一轮')" :disabled="!at" @click="at--"><ChevronLeft /></button>
+    <select :aria-label="tr('复盘轮次')" v-model="at">
+      <option :value="0">{{ tr('开场') }}</option>
+      <option v-for="n in limit" :key="n" :value="n">{{ tr('第') }} {{ n }} {{ tr('轮') }}</option>
     </select>
-    <button aria-label="下一轮" :disabled="at === limit" @click="at++"><ChevronRight /></button>
-    <button class="redo" v-if="at" @click="$emit('edit', at - 1)"><RotateCcw />从这里改写</button>
+    <button :aria-label="tr('下一轮')" :disabled="at === limit" @click="at++"><ChevronRight /></button>
+    <button class="redo" v-if="at" @click="$emit('edit', at - 1)"><RotateCcw />{{ tr('从这里改写') }}</button>
   </div>
   <div class="causalGrid">
     <div class="sourceList" ref="sourceList">
       <button v-for="n in group" :key="n.id" @click="focus(n)" :class="{ current: n.id === selected.id }">
-        <component :is="icon(n)" /><span>{{ n.title }}</span
+        <component :is="icon(n)" /><span>{{ tr(n.title) }}</span
         ><ChevronRight />
       </button>
     </div>
@@ -99,33 +104,35 @@ function focus(n: Node) {
       <template v-if="parent">
         <button @click="focus(parent)">
           <span
-            ><b>{{ parent.title }}</b
-            ><small>{{ parent.round ? '第 ' + parent.round + ' 轮' : '开场' }} <ArrowUpRight /></small></span
-          >{{ parent.text }}
+            ><b>{{ tr(parent.title) }}</b
+            ><small>{{ tr(parent.round ? '第 ' + parent.round + ' 轮' : '开场') }} <ArrowUpRight /></small></span
+          >{{ tr(parent.text) }}
         </button>
-        <div class="connector"><ArrowDown />{{ selected.link }}</div>
+        <div class="connector"><ArrowDown />{{ tr(selected.link) }}</div>
       </template>
       <div class="focusNode">
         <span
-          ><b>{{ selected.title }}</b
-          ><small>{{ at ? '第 ' + at + ' 轮' : '开场' }}</small></span
-        >{{ selected.text }}
+          ><b>{{ tr(selected.title) }}</b
+          ><small>{{ tr(at ? '第 ' + at + ' 轮' : '开场') }}</small></span
+        >{{ tr(selected.text) }}
       </div>
       <div class="outcomes" v-if="children.length">
         <div v-for="n in children" :key="n.id">
-          <div class="connector"><ArrowDown />{{ n.link }}</div>
+          <div class="connector"><ArrowDown />{{ tr(n.link) }}</div>
           <button @click="focus(n)">
             <span
-              ><b>{{ n.title }}</b
-              ><small>第 {{ n.round }} 轮 <ArrowUpRight /></small></span
-            >{{ n.text }}
+              ><b>{{ tr(n.title) }}</b
+              ><small>{{ tr('第') }} {{ n.round }} {{ tr('轮') }} <ArrowUpRight /></small></span
+            >{{ tr(n.text) }}
           </button>
         </div>
       </div>
-      <p class="explain" v-else>目前没有直接关联的后续事件。</p>
+      <p class="explain" v-else>{{ tr('目前没有直接关联的后续事件。') }}</p>
     </div>
   </div>
-  <small class="explain">连线根据本次模拟的回应关系、条件记录与时间推进生成。时间相邻不代表现实因果。</small>
+  <small class="explain">{{
+    tr('连线根据本次模拟的回应关系、条件记录与时间推进生成。时间相邻不代表现实因果。')
+  }}</small>
 </template>
 <style scoped>
 .coach {

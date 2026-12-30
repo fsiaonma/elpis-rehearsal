@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { usePlatform } from './platform'
+const platform = usePlatform()
+const tr = platform.text
 import { computed, ref } from 'vue'
 import {
   Archive,
@@ -32,12 +35,12 @@ function selectRoom(id: string) {
 }
 const query = ref('')
 const filtered = computed(() =>
-  props.items.filter((x) => x.title.toLowerCase().includes(query.value.trim().toLowerCase())),
+  props.items.filter((x) => tr(x.title).toLowerCase().includes(query.value.trim().toLowerCase())),
 )
 const item = computed(() => filtered.value.find((x) => x.id === selected.value) ?? filtered.value[0])
 const letter = (i: number) => String.fromCharCode(65 + i)
 const date = (t: number) =>
-  new Intl.DateTimeFormat('zh-CN', {
+  new Intl.DateTimeFormat(platform.english?.value ? 'en' : 'zh-CN', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -49,23 +52,25 @@ const active = computed(() => (item.value?.id === props.active ? props.branch : 
 </script>
 <template>
   <div class="overlay" @click.self="!busy && $emit('close')">
-    <article role="dialog" aria-modal="true" aria-label="历史排练" class="library" :class="{ detail }">
+    <article role="dialog" aria-modal="true" :aria-label="tr('历史排练')" class="library" :class="{ detail }">
       <div class="top">
-        <h2><History />历史排练</h2>
-        <button class="icon" aria-label="关闭历史" :disabled="busy" @click="$emit('close')"><X /></button>
+        <h2><History />{{ tr('历史排练') }}</h2>
+        <button class="icon" :aria-label="tr('关闭历史')" :disabled="busy" @click="$emit('close')"><X /></button>
       </div>
-      <p v-if="error" class="error" role="alert">{{ error }}<button @click="$emit('retry')">重试</button></p>
-      <p v-if="unreadable" role="alert">{{ unreadable }} 份记录暂时无法读取，原文件已保留。</p>
+      <p v-if="error" class="error" role="alert">
+        {{ tr(error) }}<button @click="$emit('retry')">{{ tr('重试') }}</button>
+      </p>
+      <p v-if="unreadable" role="alert">{{ tr(unreadable) }} {{ tr('份记录暂时无法读取，原文件已保留。') }}</p>
       <div class="empty" v-if="!items.length">
-        <Archive /><b>还没有排练记录</b>
-        <p>进入排练室后，已提交的对话、分支和复盘会自动保存在本机。</p>
+        <Archive /><b>{{ tr('还没有排练记录') }}</b>
+        <p>{{ tr('进入排练室后，已提交的对话、分支和复盘会自动保存在本机。') }}</p>
       </div>
       <div class="shelves" v-else>
         <div class="titles">
           <label
-            ><Search /><input v-model="query" placeholder="搜索排练标题" aria-label="搜索排练标题"
+            ><Search /><input v-model="query" :placeholder="tr('搜索排练标题')" :aria-label="tr('搜索排练标题')"
           /></label>
-          <small v-if="!filtered.length">没有匹配的排练</small>
+          <small v-if="!filtered.length">{{ tr('没有匹配的排练') }}</small>
           <button
             v-for="it in filtered"
             :key="it.id"
@@ -73,46 +78,48 @@ const active = computed(() => (item.value?.id === props.active ? props.branch : 
             :disabled="busy"
             @click="selectRoom(it.id)"
           >
-            <b>{{ it.title }}</b>
+            <b>{{ tr(it.title) }}</b>
             <small
-              >{{ it.mode === 'live' ? '真实模型' : '离线合成' }} · {{ it.branches.length }} 条路径 ·
-              {{ it.reviews.length }} 份复盘</small
+              >{{ tr(it.mode === 'live' ? '真实模型' : '离线合成') }} · {{ it.branches.length }}
+              {{ tr('条路径 ·') }} {{ it.reviews.length }} {{ tr('份复盘') }}</small
             >
             <small>{{ date(it.updated) }}</small>
           </button>
         </div>
         <div v-if="item" class="record">
-          <button class="back" @click="detail = false"><ChevronLeft />全部排练</button>
-          <h3>{{ item.title }}</h3>
-          <p v-if="hasDraft" class="warn">切换排练将清空未发送的草稿。</p>
-          <p>选择路径回到现场。已收场的路径可以从任一轮改写。</p>
-          <h4><GitFork />排练路径</h4>
+          <button class="back" @click="detail = false"><ChevronLeft />{{ tr('全部排练') }}</button>
+          <h3>{{ tr(item.title) }}</h3>
+          <p v-if="hasDraft" class="warn">{{ tr('切换排练将清空未发送的草稿。') }}</p>
+          <p>{{ tr('选择路径回到现场。已收场的路径可以从任一轮改写。') }}</p>
+          <h4><GitFork />{{ tr('排练路径') }}</h4>
           <button
             class="route"
             v-for="(b, i) in item.branches"
             :key="i"
             :disabled="busy"
             :class="{ here: i === active }"
-            :aria-label="'打开路径 ' + letter(i)"
+            :aria-label="tr('打开路径 ' + letter(i))"
             @click="$emit('resume', item.id, i)"
           >
             <em>{{ letter(i) }}</em>
             <span
               ><b>{{
-                b.strategy ||
-                (b.parent === null ? '原路径' : '从 ' + letter(b.parent) + ' 第 ' + (b.from + 1) + ' 轮改写')
+                tr(
+                  b.strategy ||
+                    (b.parent === null ? '原路径' : '从 ' + letter(b.parent) + ' 第 ' + (b.from + 1) + ' 轮改写'),
+                )
               }}</b>
               <small
-                >{{ b.count }} 轮 · {{ b.ended ? '已收场' : '可继续'
-                }}{{ i === active ? (item.id === props.active ? ' · 当前' : ' · 上次停留') : '' }}</small
+                >{{ tr(b.count) }} {{ tr('轮 ·') }} {{ tr(b.ended ? '已收场' : '可继续')
+                }}{{ tr(i === active ? (item.id === props.active ? ' · 当前' : ' · 上次停留') : '') }}</small
               >
-              <small class="excerpt">{{ b.preview }}</small></span
+              <small class="excerpt">{{ tr(b.preview) }}</small></span
             ><ArrowRight />
           </button>
-          <h4><Workflow />已存复盘</h4>
-          <small v-if="!item.reviews.length"
-            >打开因果图可查看每轮变化。生成的 AI 分析和路径对比会收在这里。</small
-          >
+          <h4><Workflow />{{ tr('已存复盘') }}</h4>
+          <small v-if="!item.reviews.length">{{
+            tr('打开因果图可查看每轮变化。生成的 AI 分析和路径对比会收在这里。')
+          }}</small>
           <button
             v-for="r in item.reviews"
             :key="[r.branch, r.other, r.through, r.otherThrough].join('-')"
@@ -123,22 +130,24 @@ const active = computed(() => (item.value?.id === props.active ? props.branch : 
             <component :is="r.other === undefined ? Workflow : GitCompare" />
             <span
               ><b v-if="r.other === undefined"
-                >路径 {{ letter(r.branch) }} · 第 {{ r.through }} 轮后 · 因果复盘</b
+                >{{ tr('路径') }} {{ letter(r.branch) }} {{ tr('· 第') }} {{ r.through }}
+                {{ tr('轮后 · 因果复盘') }}</b
               >
               <b v-else
-                >{{ letter(r.branch) }}（{{ r.through }} 轮）与 {{ letter(r.other) }}（{{
-                  r.otherThrough
+                >{{ letter(r.branch) }}（{{ r.through }} {{ tr('轮）与') }} {{ letter(r.other) }}（{{
+                  tr(r.otherThrough)
                 }}
-                轮）· 对比复盘</b
+                {{ tr('轮）· 对比复盘') }}</b
               >
-              <small>{{ r.model }} · {{ date(r.date) }}</small></span
+              <small>{{ tr(r.model) }} · {{ date(r.date) }}</small></span
             ><ArrowRight />
           </button>
         </div>
       </div>
       <div class="privacy">
-        <LoaderCircle v-if="busy" class="spin" /><LockKeyhole v-else />本机加密保存 ·
-        同一浏览器可恢复。清除本站 Cookie 后将无法读取。
+        <LoaderCircle v-if="busy" class="spin" /><LockKeyhole v-else />{{
+          tr('本机加密保存 · 同一浏览器可恢复。清除本站 Cookie 后将无法读取。')
+        }}
       </div>
     </article>
   </div>

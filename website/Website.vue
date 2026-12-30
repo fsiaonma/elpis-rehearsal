@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, watch, defineAsyncComponent } from 'vue'
+import { ref, computed, watchEffect } from 'vue'
+import { en, t } from './language'
 import { ArrowRight, ArrowUpRight, ArrowDown, Copy, Check } from 'lucide-vue-next'
 import Studio from './Studio.vue'
 import sample from './example.json'
@@ -7,31 +8,15 @@ import table from '../docs/screenshots/desktop-replay.png'
 import worlds from '../docs/screenshots/desktop-worlds.png'
 import cause from '../docs/screenshots/desktop-cause.png'
 
-const Chat = defineAsyncComponent(() => import('./Chat.vue'))
 const elpis = 'https://fsiaonma.github.io/elpis/'
-const props = defineProps({ demo: Boolean })
+
 const repo = 'https://github.com/fsiaonma/elpis-rehearsal'
-const home = props.demo ? '../' : './'
-const en = ref(false),
-  feature = ref(0),
+const home = './'
+const feature = ref(0),
   copied = ref(false)
-try {
-  en.value = sessionStorage.getItem('rehearsal-language') === 'en'
-} catch {}
-const t = (zh, eng) => (en.value ? eng : zh)
-watch(
-  en,
-  () => {
-    document.documentElement.lang = t('zh-CN', 'en')
-    document.title = props.demo
-      ? t('预演 · 加薪谈判示例 | Elpis Rehearsal', 'Asking for a raise | Elpis Rehearsal')
-      : t('预演 Elpis Rehearsal · 和 AI 练习谈判', 'Elpis Rehearsal · Practice negotiations with AI')
-    try {
-      sessionStorage.setItem('rehearsal-language', t('zh', 'en'))
-    } catch {}
-  },
-  { immediate: true },
-)
+watchEffect(() => {
+  document.title = t('预演 Elpis Rehearsal · 和 AI 练习谈判', 'Elpis Rehearsal · Practice negotiations with AI')
+})
 const features = computed(() => [
   [
     t('和不同立场的人谈', 'Bring more voices to the table'),
@@ -83,7 +68,7 @@ async function copy() {
     <nav>
       <a :href="home + '#features'">{{ t('功能', 'Features') }}</a>
       <a :href="home + '#start'">{{ t('本地运行', 'Quick start') }}</a>
-      <a :href="home + 'demo/'" :aria-current="demo ? 'page' : undefined">{{ t('使用示例', 'Example') }}</a>
+      <a :href="home + 'demo/'">{{ t('使用示例', 'Example') }}</a>
       <a :href="elpis">{{ t('Elpis 官网', 'Elpis') }}<ArrowUpRight /></a>
       <a class="wide" :href="repo">GitHub <ArrowUpRight /></a>
     </nav>
@@ -92,7 +77,7 @@ async function copy() {
       <button type="button" lang="en" aria-label="English" :aria-pressed="en" @click="en = true">EN</button>
     </div>
   </header>
-  <main v-if="!demo">
+  <main>
     <section class="hero wrap">
       <div>
         <div class="label">
@@ -111,7 +96,7 @@ async function copy() {
           }}
         </p>
         <div class="actions">
-          <a href="./demo/" class="primary">{{ t('体验加薪谈判', 'Try the salary example') }}<ArrowRight /></a
+          <a href="./demo/" class="primary">{{ t('在线体验', 'Try it online') }}<ArrowRight /></a
           ><a href="#start">{{ t('本地运行', 'Run locally') }}<ArrowDown /></a>
         </div>
       </div>
@@ -177,41 +162,6 @@ async function copy() {
         </div>
         <pre>{{ commands }}</pre>
       </div>
-    </section>
-  </main>
-  <main v-else class="wrap example">
-    <div class="label">
-      <i />{{ t('使用示例', 'Example') }} &nbsp; / &nbsp; {{ t(sample.model, 'Offline simulation') }}
-    </div>
-    <h1>{{ t('如何开口谈加薪？', 'How do you ask for a raise?') }}</h1>
-    <p>
-      {{
-        t(
-          sample.brief,
-          'You took over a cross-team project and want a 20% raise. This quarter’s budget is tight. Your director has the final say.',
-        )
-      }}
-    </p>
-    <Chat :en="en" />
-    <section class="lesson block">
-      <h2>{{ t('两种开场，改变了什么？', 'How did the opening lines differ?') }}</h2>
-      <p>
-        {{
-          t(
-            'A 里，主管想看接手前后的变化。B 里，主管愿意给一项独立任务，追问复评依据。两条路径都没有批下 20%，人事和总监仍然要求补齐交付证据。',
-            'In A the manager asks for a before-and-after comparison. In B they offer an independent assignment and ask how to assess it. Neither route secures 20%. HR and the director still need evidence.',
-          )
-        }}
-      </p>
-      <p>
-        {{
-          t(
-            '想试试自己的开场？在本地输入上方情境，点击「加人」邀请决策人。输入 A 的原话并点「问全桌」，再点「重说」，换成 B 的说法。打开对比复盘，看看谁给出了承诺，谁还在等材料。',
-            'To rewrite the opening, run the app locally. Enter the scenario, invite the decision maker and ask everyone using A. Rewrite your line using B, then compare the two branches. Who committed, and who still needs evidence?',
-          )
-        }}
-      </p>
-      <a class="primary" href="../#start">{{ t('本地运行', 'Run locally') }}<ArrowRight /></a>
     </section>
   </main>
   <footer class="wrap">
