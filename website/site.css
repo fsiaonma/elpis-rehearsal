@@ -87,6 +87,11 @@ header {
   letter-spacing: -0.7px;
   gap: 10px;
 }
+.brand span {
+  letter-spacing: 0.02em;
+  font-weight: 750;
+  margin-right: -0.18em;
+}
 .brand img {
   box-shadow: 0 4px 9px #45379022;
   border-radius: 25%;
@@ -146,18 +151,20 @@ h1 {
   font-size: clamp(40px, 4.4vw, 68px);
   line-height: 1.14;
 }
-em {
+.hero h1 {
+  font-family: inherit;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.22;
+}
+.hero em {
   color: var(--purple);
   font-style: normal;
-  display: inline-block;
-  position: relative;
+  font-size: 0.88em;
+  white-space: nowrap;
 }
-em svg {
-  position: absolute;
-  width: 100%;
-  height: 0.2em;
-  left: 0;
-  bottom: -0.07em;
+.hero h1:lang(en) {
+  letter-spacing: -0.05em;
 }
 p {
   font-size: 17px;
@@ -612,6 +619,9 @@ blockquote {
   footer.wrap {
     font-size: 12px;
     gap: 12px;
+  }
+  footer.wrap span {
+    max-width: 9em;
   }
   .example {
     padding-top: 22px;

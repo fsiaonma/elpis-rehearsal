@@ -24,8 +24,8 @@ watch(
   () => {
     document.documentElement.lang = t('zh-CN', 'en')
     document.title = props.demo
-      ? t('加薪谈判 · 使用示例', 'Asking for a raise') + ' | Elpis Rehearsal'
-      : 'Elpis Rehearsal · ' + t('预演', 'Practice difficult conversations')
+      ? t('预演 · 加薪谈判示例 | Elpis Rehearsal', 'Asking for a raise | Elpis Rehearsal')
+      : t('预演 Elpis Rehearsal · 和 AI 练习谈判', 'Elpis Rehearsal · Practice negotiations with AI')
     try {
       localStorage.setItem('rehearsal-language', t('zh', 'en'))
     } catch {}
@@ -76,7 +76,10 @@ async function copy() {
 </script>
 <template>
   <header class="wrap">
-    <a class="brand" :href="home"><img :src="home + 'icon.svg'" width="34" height="34" alt="" />Elpis Rehearsal</a>
+    <a class="brand" :href="home"
+      ><img :src="home + 'icon.svg'" width="34" height="34" alt="" /><span lang="zh-CN">预演</span> Elpis
+      Rehearsal</a
+    >
     <nav>
       <a :href="home + '#features'">{{ t('功能', 'Features') }}</a>
       <a :href="home + '#start'">{{ t('本地运行', 'Quick start') }}</a>
@@ -93,17 +96,14 @@ async function copy() {
           <i /> {{ t('多智能体情境模拟', 'Multi-agent simulation') }} &nbsp; / &nbsp; ELPIS 3.0
         </div>
         <h1>
-          {{ t('重要的对话，', 'Big conversation?') }}<br /><em
-            >{{ t('先预演一次', 'Rehearse it')
-            }}<svg viewBox="0 0 290 16" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M3 14Q156 -5 287 9Q143 4 3 16Z" fill="#ee9d80" /></svg></em
-          >{{ t('。', '.') }}
+          {{ t('预演', 'Rehearsal') }}<br />
+          <em>{{ t('和 AI 练习谈判', 'Negotiate with AI') }}</em>
         </h1>
         <p>
           {{
             t(
-              '谈加薪、续签合同，或是解释一次延期。让有不同立场的 AI 角色坐到同一张桌前，看看换一种说法，结果会有什么不同。',
-              'Ask for a raise, renegotiate a contract or explain a delay. Put AI characters with different priorities at one table and try another way to say it.',
+              '说说你想谈的事，比如加薪。让 AI 分别扮演主管、HR 和总监。你可以点名提问、旁听讨论，再回到同一轮换个说法，对照原话看谁改变了立场。',
+              'Describe a conversation, like asking for a raise. AI plays your manager, HR and the director. Ask a question or listen in, then rewind and try a different approach to see whose position changes.',
             )
           }}
         </p>
@@ -211,7 +211,7 @@ async function copy() {
     </section>
   </main>
   <footer class="wrap">
-    <span>Elpis Rehearsal</span><a :href="elpis">Elpis 3.0 <ArrowUpRight /></a
+    <span>{{ t('预演 · Elpis Rehearsal', 'Elpis Rehearsal') }}</span><a :href="elpis">Elpis 3.0 <ArrowUpRight /></a
     ><a :href="repo">GitHub <ArrowUpRight /></a>
   </footer>
 </template>
